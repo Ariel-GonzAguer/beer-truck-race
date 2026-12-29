@@ -9,7 +9,7 @@
 - [x] 1.3. Instalar `phaser` y `zustand`.
 - [x] 1.4. Configurar `tsconfig.json` strict + paths.
 - [x] 1.5. Estructura de directorios por convenciÃ³n: `src/routes`, `src/components`, `src/game`, `src/stores`, `src/lib`.
-- [ ] 1.6. Commit inicial `chore: scaffold waku + phaser + zustand` (solo si Ariel lo pide).
+- [x] 1.6. Commit inicial `chore: scaffold waku + phaser + zustand` (solo si Ariel lo pide).
 
 ## TASK-002 (REQ-001, REQ-004) â€” Escena demo Phaser + store Zustand
 
