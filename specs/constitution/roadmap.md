@@ -2,10 +2,10 @@
 
 ## Phase 1 — Scaffold: Waku + Phaser + Zustand + oxlint/oxfmt
 
-- [ ] Proyecto Waku + TypeScript + pnpm inicializado con Phaser client-only y Zustand integrado.
-- [ ] oxlint y oxfmt configurados y pasando; scripts `lint`, `format`, `typecheck` en package.json.
-- [ ] Build de Waku en local pasa (`pnpm build`) y despliega en Netlify con preview verde.
-- [ ] Layout responsive mobile-first con una página de prueba que monta la escena Phaser de demo.
+- [x] Proyecto Waku + TypeScript + pnpm inicializado con Phaser client-only y Zustand integrado.
+- [x] oxlint y oxfmt configurados y pasando; scripts `lint`, `format`, `typecheck` en package.json.
+- [x] Build de Waku en local pasa (`pnpm build`) y despliega en Netlify con preview verde.
+- [x] Layout responsive mobile-first con una página de prueba que monta la escena Phaser de demo.
 
 ## Phase 2 — PocketBase: auth, colecciones y reglas
 
