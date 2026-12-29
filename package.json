@@ -12,7 +12,9 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "deploy:netlify": "bash scripts/deploy-netlify.sh",
+    "deploy:full": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify"
   },
   "dependencies": {
     "pocketbase": "^0.29.0",

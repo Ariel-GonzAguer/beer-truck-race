@@ -8,12 +8,12 @@ Backend PocketBase en la VPS para beer-truck-race (operado vía agente vps-windo
 
 ### REQ-001 — Instancia PocketBase dedicada en la VPS
 
-Una nueva app de PocketBase (servicio systemd independiente, subdominio con TLS) hospeda el juego, siguiendo el stack multiapp existente de la VPS y quedando cubierta por el mecanismo de backups vigente.
+Una nueva app de PocketBase llamada **pb-beer-race** (servicio systemd `pb-beer-race.service`) hospeda el juego, siguiendo el stack multiapp existente de la VPS y quedando cubierta por el mecanismo de backups vigente.
 
 **Acceptance criteria**:
 
-- [ ] Servicio systemd propio (p. ej. `pb-beer`) activo y reiniciable, con límite de memoria configurado.
-- [ ] Subdominio HTTPS funcional (TLS válido, ej. `beertrack.<dominio>`), respuestas 200 en `/` y en `/api/health`.
+- [ ] Servicio `pb-beer-race.service` activo y reiniciable, con límite de memoria configurado.
+- [ ] Subdominio HTTPS funcional para pb-beer-race (TLS válido, ej. `pb-beer-race.<dominio>`), respuestas 200 en `/` y en `/api/health`.
 - [ ] Superusuario de operación creado y credenciales registradas fuera del repo (gestionadas por el agente VPS).
 - [ ] La app nueva queda incluida en el mecanismo de backups existente (o se registra en él).
 

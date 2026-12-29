@@ -1,11 +1,14 @@
 ﻿"use client";
 
+import { useEffect } from "react";
 import { Link } from "waku";
+
 import { useAuthStore } from "../stores/use-auth-store";
 
 /**
  * Top navigation with auth state: shows login link for guests, driver name
- * and logout for signed-in players.
+ * and logout for signed-in players. Rehydrates the auth store from the
+ * persisted PocketBase session on mount.
  *
  * @example
  * <SiteHeader />
@@ -13,6 +16,11 @@ import { useAuthStore } from "../stores/use-auth-store";
 export function SiteHeader() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const refresh = useAuthStore((s) => s.refresh);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   return (
     <header className="flex w-full items-center justify-between">

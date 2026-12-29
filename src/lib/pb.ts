@@ -9,7 +9,9 @@ import { z } from "zod";
  * import { pb } from './lib/pb';
  * const health = await pb.health.check();
  */
-export const pb = new PocketBase(import.meta.env.VITE_POCKETBASE_URL ?? "http://127.0.0.1:8090");
+export const pb = new PocketBase(
+  import.meta.env.VITE_POCKETBASE_URL ?? "https://pb-beer-race.gatorojolab.com",
+);
 
 /** Public shape of a game user (subset of the auth record). */
 export const userSchema = z.object({
