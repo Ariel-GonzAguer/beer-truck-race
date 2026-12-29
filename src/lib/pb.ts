@@ -1,0 +1,89 @@
+import PocketBase from "pocketbase";
+import { z } from "zod";
+
+/**
+ * Central PocketBase client for beer-truck-race.
+ * The base URL comes from the environment (Vite-style env vars in Waku).
+ *
+ * @example
+ * import { pb } from './lib/pb';
+ * const health = await pb.health.check();
+ */
+export const pb = new PocketBase(import.meta.env.VITE_POCKETBASE_URL ?? "http://127.0.0.1:8090");
+
+/** Public shape of a game user (subset of the auth record). */
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  created: z.string(),
+  updated: z.string(),
+});
+export type GameUser = z.infer<typeof userSchema>;
+
+/** A racing room created by a host. */
+export const roomSchema = z.object({
+  id: z.string(),
+  owner: z.string(),
+  name: z.string(),
+  status: z.enum(["open", "started", "closed"]),
+  maxPlayers: z.number().int().min(2).max(8),
+  botsFill: z.boolean(),
+  created: z.string(),
+  updated: z.string(),
+});
+export type Room = z.infer<typeof roomSchema>;
+
+/** A player's seat in a room. */
+export const roomPlayerSchema = z.object({
+  id: z.string(),
+  room: z.string(),
+  user: z.string(),
+  ready: z.boolean(),
+  created: z.string(),
+  updated: z.string(),
+});
+export type RoomPlayer = z.infer<typeof roomPlayerSchema>;
+
+/** A race instance spawned from a room. */
+export const raceSchema = z.object({
+  id: z.string(),
+  room: z.string(),
+  trackId: z.string(),
+  status: z.enum(["pending", "running", "finished"]),
+  created: z.string(),
+  updated: z.string(),
+});
+export type Race = z.infer<typeof raceSchema>;
+
+/** Per-player result of a race. */
+export const raceResultSchema = z.object({
+  id: z.string(),
+  race: z.string(),
+  user: z.string(),
+  position: z.number().int().min(1).max(8),
+  timeMs: z.number().int().min(0),
+  created: z.string(),
+  updated: z.string(),
+});
+export type RaceResult = z.infer<typeof raceResultSchema>;
+
+/** Aggregated stats for a player profile. */
+export const playerStatsSchema = z.object({
+  id: z.string(),
+  user: z.string(),
+  races: z.number().int().min(0),
+  wins: z.number().int().min(0),
+  podiums: z.number().int().min(0),
+  bestTimeMs: z.number().int().min(0),
+  created: z.string(),
+  updated: z.string(),
+});
+export type PlayerStats = z.infer<typeof playerStatsSchema>;
+
+/** Payload of a realtime record event, validated before touching stores. */
+export const recordEventSchema = z.object({
+  action: z.enum(["create", "update", "delete"]),
+  record: z.record(z.string(), z.unknown()),
+});
+export type RecordEvent = z.infer<typeof recordEventSchema>;
