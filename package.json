@@ -13,7 +13,7 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy:netlify": "bash scripts/deploy-netlify.sh",
+    "deploy:netlify": "node scripts/deploy-netlify.mjs",
     "deploy:full": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify"
   },
   "dependencies": {

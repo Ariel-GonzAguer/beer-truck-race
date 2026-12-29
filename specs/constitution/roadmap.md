@@ -40,3 +40,11 @@
 - [ ] Race results escritos a `race_results` y stats agregadas a `player_stats` al finalizar cada carrera.
 - [ ] Pantalla de resultados con podio y records; perfil con stats del jugador.
 - [ ] Validación manual: carrera completa con power-ups + records persistidos y visibles en perfil.
+
+## Phase 7 — Polish de UI e identidad cervecera
+
+- [ ] Identidad visual completa: paleta cervecera, tipografía, logo y arte de UI generados con nano banana.
+- [ ] Pulido de todas las pantallas (login, lobby, HUD, resultados, perfil): spacing, jerarquía, estados vacíos, errores, responsive mobile.
+- [ ] Animaciones de UI (transiciones entre pantallas, feedback de acciones) con la skill `impeccable`.
+- [ ] Accesibilidad: navegación por teclado, contraste, roles ARIA en el shell.
+- [ ] Validación manual: pasada completa de la app en mobile y desktop con look final.
