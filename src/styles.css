@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  overscroll-behavior: none;
+}
+
+body {
+  background-color: #1a0f2e;
+  color: #f5e9d3;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}

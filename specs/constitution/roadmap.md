@@ -1,0 +1,42 @@
+# Roadmap
+
+## Phase 1 — Scaffold: Waku + Phaser + Zustand + oxlint/oxfmt
+
+- [ ] Proyecto Waku + TypeScript + pnpm inicializado con Phaser client-only y Zustand integrado.
+- [ ] oxlint y oxfmt configurados y pasando; scripts `lint`, `format`, `typecheck` en package.json.
+- [ ] Build de Waku en local pasa (`pnpm build`) y despliega en Netlify con preview verde.
+- [ ] Layout responsive mobile-first con una página de prueba que monta la escena Phaser de demo.
+
+## Phase 2 — PocketBase: auth, colecciones y reglas
+
+- [ ] PocketBase en la VPS con colecciones `users`, `rooms`, `room_players`, `races`, `race_results`, `player_stats` y reglas de API por colección.
+- [ ] Login/registro/logout funcionando en el frontend con SDK PocketBase y sesión persistente.
+- [ ] Cliente tipado `src/lib/pb.ts` con zod para payloads, y tests de units del cliente.
+- [ ] Realtime verificado: suscripción a una sala demo refleja cambios en < 500 ms entre 2 navegadores.
+
+## Phase 3 — Lobby, matchmaking y salas realtime
+
+- [ ] Lobby con lista de salas abiertas, crear sala, unirse por código y salir.
+- [ ] Matchmaking: sala espera hasta 8 slots, rellena con bots si faltan humanos, y arranca cuando el host lanza.
+- `room_players` sincronizada por realtime: JOIN/LEAVE visibles en < 1 s.
+
+## Phase 4 — Carrera core: física, pista y HUD
+
+- [ ] Escena de carrera Phaser con **World3D 3D**: pista plana con obstáculos, controles teclado (WASD/flechas) y touch (joystick virtual + botón de uso de power-up), cámara persecutora.
+- [ ] Pista con paredes, checkpoints, vueltas y detección de fin de carrera (3 vueltas).
+- [ ] HUD React (posición, vuelta, mini-map, power-up actual) reactivo vía Zustand.
+- [ ] Validación manual: carrera offline contra bots jugable de punta a punta.
+
+## Phase 5 — Sync online + bots autoritativos
+
+- [ ] Estado de carrera sincronizado por PocketBase realtime a ~12 Hz con interpolación client-side.
+- [ ] Bots simulados server-side (hook PocketBase o cron de la VPS) escribiendo estados a la sala.
+- [ ] Reconciliación básica y corrección de desyncs; latencia tolerada hasta 150 ms sin teleports.
+- [ ] Validación manual: 2 humanos + 6 bots en la misma carrera sin desyncs bloqueantes.
+
+## Phase 6 — Power-ups cerveceros y records
+
+- [ ] Power-ups: Lúpulo (turbo), Malta (escudo), Agua (pistola de spray que frena rivales), Levadura (crece y aplasta). Generados con nano banana.
+- [ ] Race results escritos a `race_results` y stats agregadas a `player_stats` al finalizar cada carrera.
+- [ ] Pantalla de resultados con podio y records; perfil con stats del jugador.
+- [ ] Validación manual: carrera completa con power-ups + records persistidos y visibles en perfil.
