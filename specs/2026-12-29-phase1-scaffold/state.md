@@ -1,5 +1,5 @@
 ---
-state: implemented
+state: validated
 feature: phase1-scaffold
 branch: main
 base: main
