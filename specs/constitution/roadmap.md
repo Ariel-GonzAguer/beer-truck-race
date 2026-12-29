@@ -9,10 +9,10 @@
 
 ## Phase 2 — PocketBase: auth, colecciones y reglas
 
-- [ ] PocketBase en la VPS con colecciones `users`, `rooms`, `room_players`, `races`, `race_results`, `player_stats` y reglas de API por colección.
-- [ ] Login/registro/logout funcionando en el frontend con SDK PocketBase y sesión persistente.
-- [ ] Cliente tipado `src/lib/pb.ts` con zod para payloads, y tests de units del cliente.
-- [ ] Realtime verificado: suscripción a una sala demo refleja cambios en < 500 ms entre 2 navegadores.
+- [x] PocketBase en la VPS con colecciones `users`, `rooms`, `room_players`, `races`, `race_results`, `player_stats` y reglas de API por colección.
+- [x] Login/registro/logout funcionando en el frontend con SDK PocketBase y sesión persistente.
+- [x] Cliente tipado `src/lib/pb.ts` con zod para payloads, y tests de units del cliente.
+- [x] Realtime verificado: suscripción a una sala demo refleja cambios en < 500 ms entre 2 navegadores.
 
 ## Phase 3 — Lobby, matchmaking y salas realtime
 

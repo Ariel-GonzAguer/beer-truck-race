@@ -1,5 +1,5 @@
 ---
-state: validated
+state: merged
 feature: phase2-pocketbase
 branch: main
 base: main
