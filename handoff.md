@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-30 21:45
+- Updated (UTC): 2026-12-30 22:35
 - Author: sdd-dl orchestrator (OpenCode), sesión con Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main / 2f1ddd0
-- Status: COMPLETE (fases 1-3 merged) — próxima: Phase 4
+- Git branch / HEAD: main / b2ee58c (+ commit docs pendiente del cierre)
+- Status: COMPLETE (fases 1-4 merged) — próxima: Phase 5
 
 ## Original objective
 
@@ -16,77 +16,78 @@ Juego de carreras multijugador estilo Mario Kart con temática cervecera (camion
 
 Flujo SDD. Constitución en `specs/constitution/` con roadmap de 7 fases.
 
-- **Phase 1 — Scaffold**: `merged` (specs/2026-12-29-phase1-scaffold). Waku 1.0.0-rc.8 + TS strict + pnpm; demo 3D World3D de Phaser 4.3; oxlint/oxfmt; Vitest; deploy Netlify.
-- **Phase 2 — PocketBase**: `merged` (specs/2026-12-29-phase2-pocketbase, 7/7 VAL PASS). Instancia pb-beer-race (VPS, puerto 8094), 6 colecciones con reglas, auth persistente, realtime demo (267 ms).
-- **Phase 3 — Lobby**: `merged` (specs/2026-12-29-phase3-lobby, 5/5 VAL PASS). Lobby realtime, crear sala con código de 6 chars (índice único en rooms), join por código con errores claros, sala de espera con seats/ready toggle (675 ms), Start race del host (crea `races` pending y status=started). Colección pública `player_names` para nombres entre jugadores. Deploy productivo verificado.
-- **Phase 4 — Carrera core (3D)**: SIGUIENTE. Aún sin spec.
-- **Phase 7** de polish (skill impeccable + nano banana) al final, decisión de Ariel.
+- **Phase 1 — Scaffold**: `merged`. Waku + TS + pnpm; demo 3D; oxlint/oxfmt; Vitest; deploy Netlify.
+- **Phase 2 — PocketBase**: `merged` (7/7 VAL). Instancia pb-beer-race (VPS, :8094), 6 colecciones con reglas, auth persistente, realtime (267 ms).
+- **Phase 3 — Lobby**: `merged` (5/5 VAL). Lobby realtime, códigos de 6 chars, join por código, sala de espera con seats/ready, Start race, `player_names` pública.
+- **Phase 4 — Carrera core 3D**: `merged` (5/5 VAL, 26/26 tests). RaceScene World3D: circuito brewery-yard (muros, obstáculos, checkpoints cónicos), camión con física propia testeable, 3 bots placeholder en parrilla, cámara persecutora manual (lerp), 3 vueltas con anti-cheat, HUD a 10 Hz (vuelta/tiempo/pos/minimap/slot power-up), resultados locales, flujo sala→carrera→resultados→sala cerrada. Deploy prod verificado (el camión acelera en beercarrace.gatorojolab.com).
+- **Phase 5 — Sync online + bots autoritativos**: SIGUIENTE. Sin spec.
+- **Phase 6** power-ups + records, **Phase 7** polish (impeccable + nano banana).
 
-Producción: frontend https://beercarrace.gatorojolab.com (Netlify deploy 6b3577a2d80b732e5d7e5c7c) · API https://pb-beer-race.gatorojolab.com.
+Producción: https://beercarrace.gatorojolab.com (deploy 6b3583c36fb2e064ac4a78d0) · API https://pb-beer-race.gatorojolab.com.
 
 ## Decisions and constraints
 
-- El juego es **3D** (World3D de Phaser 4, WebGL). CORS de PB permite solo beercarrace.gatorojolab.com + localhost:3000/3001.
+- El juego es **3D** (World3D de Phaser 4, WebGL). CORS de PB: solo beercarrace.gatorojolab.com + localhost:3000/3001.
 - Instancia PB: **pb-beer-race**. Frontend: **beercarrace.gatorojolab.com**.
-- Auth email+password obligatoria. Online 2-8 jugadores + bots (relleno de bots del item "Matchmaking" de Phase 3 llega en **Phase 5**).
+- Auth email+password obligatoria. Online 2-8 jugadores; bots autoritativos en **Phase 5** (server-side, hook o cron en VPS escribiendo estados ~12 Hz con interpolación client).
 - **Phase 7** de polish con skill `impeccable` + arte nano banana (NO exigir polish en fases intermedias).
-- Deploys: `pnpm deploy:netlify` (audit+test+lint+format+typecheck+build+deploy). Requiere `.env` con `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` (creado por Ariel, gitignored).
-- Commits convencionales sin atribución IA. pnpm solo. En este Windows: `bash` resuelve a WSL sin node (scripts en Node .mjs); subagentes con shell a veces denegado (usar `cmd /c "..."`); sandbox bloquea crear `.env` con el write tool.
-- Reglas PB vigentes: rooms (owner-only write, status open), room_players (self-only, unique room+user), races (owner via room.owner), race_results (self), player_stats (self, list público), player_names (list/view público, self write — id = user id). users viewRule solo permite ver el propio registro (por eso existe player_names).
+- Deploys: `pnpm deploy:netlify`. Requiere `.env` con `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` (creado por Ariel, gitignored; el sandbox bloquea editarlo).
+- Commits convencionales sin atribución IA. pnpm solo. `bash` = WSL sin node (scripts repo en Node). Subagentes con shell a veces denegado (usar `cmd /c`).
+- Reglas PB vigentes: rooms (owner write; update permite cerrar started con body.status=closed), room_players (self, unique room+user), races (owner via room.owner), race_results (self), player_stats (self, list público), player_names (público lectura, self write). users viewRule solo propio registro.
 
-## Changes made (esta sesión, Phase 3)
+## Changes made (Phase 4)
 
 ### Files
 
-- `src/lib/room-code.ts` (+ tests): códigos de 6 chars sin ambigüedads (0/O/1/I/L fuera) + normalización.
-- `src/stores/use-lobby-store.ts`: loadRooms/createRoom (con code)/joinByCode/joinRoom/leaveRoom + upsertLocal para realtime.
-- `src/components/lobby-page.tsx`: página del lobby con subscribe a rooms (zod), crear, join por código, lista live. Fix de hydration: shell neutro hasta mount (auth es client-side).
-- `src/components/room-page.tsx`: sala de espera: getOne room, join si falta, subscribes a room_players (filtrado por room, zod) y rooms por id, ready toggle, host Start/Close, leave cierra sala si host. Nombres resueltos por `player_names` con cache por effect.
-- `src/pages/lobby.tsx` y `src/pages/lobby/room/[id].tsx` (render: "dynamic" — obligatorio para segment routes sin staticPaths en Waku rc.8).
-- `src/stores/use-auth-store.ts`: sync de `player_names` en login/register/refresh (best-effort).
-- `src/lib/pb.ts`: roomSchema con `code`.
-- `src/pages.gen.ts`: regenerado con `pnpm exec waku router typegen` (comando nuevo necesario al agregar rutas).
-- CHANGELOG.md, roadmap.md (Phase 3 ítems 1 y 3 checked; bots → Phase 5), specs de la fase cerradas con evidencia.
+- `src/game/track.ts`: track declarativo brewery-yard (bounds, obstáculos AABB, checkpoints, spawn heading PI/2 hacia el este, botSpawns) + circleVsAabb/atCheckpoint helpers.
+- `src/game/truck-physics.ts` (+ tests): física arcade del camión (accel 14, max 18, reverse -6, brake 22, fricción, giro dependiente de velocidad, colisión círculo-AABB con push-out y damp 0.3, radius 1.2).
+- `src/game/lap-tracker.ts` (+ tests): checkpoints en orden obligatorio, vuelta al completar 3, finish a las 3 vueltas, radius 6.
+- `src/game/truck-builder.ts`: builder del camión 3D extraído de la demo (reutilizable).
+- `src/game/race-scene.ts`: escena de carrera completa (mundo, muros, obstáculos, checkpoints cónicos, spawns, física en update, ruedas, cámara manual lerp, input unificado, laps, HUD 10 Hz, resultados al store).
+- `src/components/race-canvas.tsx`, `race-body.tsx`, `race-hud.tsx`: canvas client-only + overlay HUD con minimap canvas 2D y slot de power-up; Back to lobby cierra la sala (botón con PATCH antes de navegar).
+- `src/stores/use-race-store.ts`: HUD throttle 10 Hz + resultado.
+- `src/pages/race/[raceId].tsx` (dynamic) + room-page: subscribe a rooms navega a /race/[raceId] al ver status started.
+- VPS: `rooms.updateRule` extendido para cerrar salas started.
+- CHANGELOG, roadmap (Phase 4 completa), specs cerradas con evidencia.
 
 ### Environment or external systems
 
-- **VPS (gatorojo-vps)**: colección `rooms` PATCHed (campo `code` 6 chars + índice único parcial `idx_rooms_code WHERE code != ''`); colección `player_names` creada (list/view público, create/update/delete self) y seed de usuarios existentes. Todo lo demás de Phase 2 igual.
-- **Netlify**: deploy productivo 6b3577a2d80b732e5d7e5c7c con el pipeline completo verde.
-- Datos de prueba de todas las verificaciones borrados (users/rooms/room_players/races/player_names en 0).
+- Netlify deploy 6b3583c36fb2e064ac4a78d0 con pipeline verde.
+- VPS: updateRule de rooms modificado (owner puede cerrar started). Datos de prueba borrados (users/rooms/races/player_names en 0).
 
 ## Verification
 
-| Check                                       | Result | Evidence                                                                                                                                                                                               |
-| ------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pnpm typecheck / lint / format:check / test | PASS   | 11 tests (room-code 4, game 3, auth 4); pipeline completo corrió en deploy:netlify (2026-12-30)                                                                                                        |
-| Campo code + índice único en rooms          | PASS   | GET /api/collections/rooms muestra code e idx_rooms_code; 3 salas con codes distintos convivieron (RNT5A8, PAVB3V, FKHKQ9)                                                                             |
-| Lobby: crear/join por código/errores        | PASS   | Herrera creó "Cerveceria Central" (código visible en sala); Morita entró por PAVB3V; ZZZZ99 → "Room not found or not open"; sala de 2 llena → "Room is full" a García; sin salida del lobby en errores |
-| Sala: JOIN/LEAVE realtime + ready + start   | PASS   | JOIN de Morita visible en 675 ms (MutationObserver); ready propagado; Start race → rooms.status=started + races (track=brewery-yard, pending) verificado por API; sala started desaparece del lobby    |
-| Deploy productivo lobby                     | PASS   | Registro Prod Lobby → sesión → /lobby → sala creada código E8CRF4, host dentro; datos de prueba borrados                                                                                               |
-| status.js / trace.js                        | PASS   | Phase 3 merged, 5/5 VAL PASS, 15/15 tasks, trace sin gaps                                                                                                                                              |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| pnpm typecheck / lint / format:check / test | PASS | 26 tests (truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify |
+| Física por unidad | PASS | Acelera/frena/reversa/giro en movimiento/no atraviesa muros/anti-stuck/bounds (8 tests) |
+| Vueltas por unidad | PASS | Orden obligatorio, anti-cheat, finish tras 3 vueltas (7 tests) |
+| Escena en dev | PASS | Screenshots: race-driving.png (camión girado/avanzando con bots en parrilla), race-after-drive.png (speed 19), p4-race-live.png (con sesión Herrera). Throttle sintético: speed 0→14→19→23. HUD a 10 Hz (time avanza) |
+| Flujo sala→carrera→cierre | PASS | Start race → rooms.started + races creado (API); ambos navegadores navegaron a /race/o43o3xrhh15kzum por realtime; Back to lobby → rooms.closed (API), tras fix de updateRule |
+| Producción | PASS | /race/test renderiza escena 3D y el camión acelera (Speed 12) en beercarrace.gatorojolab.com (deploy 6b3583c36fb2e064ac4a78d0) |
+| status.js / trace.js | PASS | Phase 4 merged, 5/5 VAL PASS, 15/15 tasks, 9/9 checks, trace sin gaps |
 
 ## Next steps
 
-1. **Phase 4 — Carrera core (3D)**: escribir spec (`specs/2026-12-30-phase4-race/`): escena de carrera World3D con pista (plano + paredes), controles WASD/flechas + touch, cámara persecutora, checkpoints + 3 vueltas, HUD React (posición, vuelta, minimap, power-up) vía Zustand, y carrera offline vs bots placeholder jugable end-to-end.
-2. Antes de escribir código de la escena: cargar skills `phaser4-core`, `world3d`, `game-setup-and-config`, `scale-and-responsive` (están en .agents/skills del proyecto).
-3. La escena de la carrera reemplaza/complementa `src/game/demo-scene.ts` (la demo actual es el punto de partida del camión).
-4. Al cerrar la fase: changelog (`node ~/.config/opencode/sdd-dl/scripts/changelog.js --base <commit>`) y merge como en las fases previas.
-5. Deuda menor: favicon 404 (cosmético), chunk de Phaser 1.4 MB gzip (code-split fino), sin CI.
+1. **Phase 5 — Sync online + bots autoritativos**: spec en `specs/YYYY-MM-DD-phase5-sync/`. Alcance según roadmap: estado de carrera sincronizado por realtime ~12 Hz con interpolación, bots simulados server-side (hook PB o cron VPS), reconciliación básica, tolerar 150 ms sin teleports, validación con 2 humanos + 6 bots.
+2. Diseño técnico a decidir en la spec: quiénes escriben (host escribe estado de su camión; bots simulados por hook JS de PB o helper en VPS; broadcast via colección `race_states` o campo en `races`).
+3. Considerar zod schemas nuevos para race states y rate de escritura (PB SSE aguanta 12 Hz por sala de 8).
+4. Deuda menor: favicon 404, chunk Phaser 1.4 MB gzip, sin CI, debug log `[race-input]` temporal en race-scene (quitar en Phase 7).
 
 ## Risks and blockers
 
-- Ninguno bloqueante. Gotchas conocidos: PB 0.43 fail-closed (200 + lista vacía); Waku exige `render: 'dynamic'` en segment routes sin staticPaths; correr `waku router typegen` al agregar páginas; PowerShell rompe paths con corchetes (usar -LiteralPath o [System.IO.File]); el sandbox no deja crear/editar `.env` con write tool.
+- Ninguno bloqueante. Gotchas: World3D createFollowControl roba el pointer input (usar cámara manual); Phaser input sintético solo responde a MouseEvent (touch real OK); segment routes exigen render dynamic + `waku router typegen`; PowerShell rompe paths con corchetes (usar [System.IO.File] y -LiteralPath); Set-Content UTF8 agrega BOM que rompe el frontmatter de state.md.
 
 ## Resume checklist
 
-1. Leer este handoff y `specs/constitution/roadmap.md` (Phase 4 pendiente).
-2. `git status --porcelain` + `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/status.js` (debe decir: sin feature activa, iniciar siguiente fase).
-3. Escribir la spec de Phase 4, clarification gate, aprobación de Ariel, implementar.
+1. Leer este handoff y `specs/constitution/roadmap.md` (Phase 5 pendiente).
+2. `git status --porcelain` + `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/status.js`.
+3. Escribir spec de Phase 5, clarification gate, aprobación de Ariel, implementar.
 
 ## References
 
-- Specs cerradas: `specs/2026-12-29-phase{1,2,3}-*/` (validation.md tiene la evidencia completa)
-- Constitución: `specs/constitution/` (mission, tech-stack, roadmap 7 fases)
-- Skills Phaser 4 (en .agents/skills del proyecto): phaser4-core, world3d, game-setup-and-config, scale-and-responsive
-- Deploy: `pnpm deploy:netlify` · Dev: `pnpm dev` (puerto 3000; CORS de PB ya lo permite) · Typegen: `pnpm exec waku router typegen`
-- Admin PB por SSH: `ssh gatorojo-vps "sudo pb-admin-vps pb-beer-race <METHOD> <PATH> [JSON|@file]"`
+- Specs cerradas: `specs/2026-12-29-phase{1,2,3}-*/`, `specs/2026-12-30-phase4-race/` (validation.md con evidencia)
+- Constitución: `specs/constitution/`
+- Skills Phaser 4 (.agents/skills del proyecto): phaser4-core, world3d, game-setup-and-config, scale-and-responsive
+- Admin PB: `ssh gatorojo-vps "sudo pb-admin-vps pb-beer-race <METHOD> <PATH> [JSON|@file]"`
+- Deploy: `pnpm deploy:netlify` · Dev: `pnpm dev` · Typegen: `pnpm exec waku router typegen`

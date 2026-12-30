@@ -22,10 +22,10 @@
 
 ## Phase 4 — Carrera core: física, pista y HUD
 
-- [ ] Escena de carrera Phaser con **World3D 3D**: pista plana con obstáculos, controles teclado (WASD/flechas) y touch (joystick virtual + botón de uso de power-up), cámara persecutora.
-- [ ] Pista con paredes, checkpoints, vueltas y detección de fin de carrera (3 vueltas).
-- [ ] HUD React (posición, vuelta, mini-map, power-up actual) reactivo vía Zustand.
-- [ ] Validación manual: carrera offline contra bots jugable de punta a punta.
+- [x] Escena de carrera Phaser con **World3D 3D**: pista plana con obstáculos, controles teclado (WASD/flechas) y touch (joystick virtual + botón de uso de power-up), cámara persecutora.
+- [x] Pista con paredes, checkpoints, vueltas y detección de fin de carrera (3 vueltas).
+- [x] HUD React (posición, vuelta, mini-map, power-up actual) reactivo vía Zustand.
+- [x] Validación manual: carrera offline contra bots jugable de punta a punta.
 
 ## Phase 5 — Sync online + bots autoritativos
 
