@@ -1,0 +1,164 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import { pb } from "../lib/pb";
+import { getTrack } from "../game/track";
+import { useRaceStore } from "../stores/use-race-store";
+
+/**
+ * Race HUD overlay: lap, timer, estimated position, power-up slot and a
+ * 2D minimap canvas. Reads the throttled store (~10 Hz).
+ *
+ * @example
+ * <RaceHud trackId="brewery-yard" raceId="abc" />
+ */
+export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string }) {
+  const lap = useRaceStore((s) => s.hud.lap);
+  const timeMs = useRaceStore((s) => s.hud.timeMs);
+  const position = useRaceStore((s) => s.hud.position);
+  const speed = useRaceStore((s) => s.hud.speed);
+  const truckX = useRaceStore((s) => s.hud.truckX);
+  const truckZ = useRaceStore((s) => s.hud.truckZ);
+  const finished = useRaceStore((s) => s.finished);
+  const result = useRaceStore((s) => s.result);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const track = getTrack(trackId);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const draw = () => {
+      const b = track.bounds;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Track rectangle.
+      ctx.fillStyle = "#1e2a3e";
+      ctx.fillRect(0, 0, w, h);
+      const sx = (x: number) => ((x - b.minX) / (b.maxX - b.minX)) * (w - 8) + 4;
+      const sz = (z: number) => ((z - b.minZ) / (b.maxZ - b.minZ)) * (h - 8) + 4;
+      ctx.strokeStyle = "#4a5a70";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx(b.minX), sz(b.minZ), sx(b.maxX) - sx(b.minX), sz(b.maxZ) - sz(b.minZ));
+
+      // Obstacles.
+      ctx.fillStyle = "#7a5a3a";
+      for (const o of track.obstacles) {
+        ctx.fillRect(sx(o.minX), sz(o.minZ), sx(o.maxX) - sx(o.minX), sz(o.maxZ) - sz(o.minZ));
+      }
+
+      // Checkpoints.
+      const colors = ["#d4c24a", "#7ad4c2", "#d47a9a"];
+      track.checkpoints.forEach((cp, i) => {
+        ctx.fillStyle = colors[i % 3] ?? "#d4c24a";
+        ctx.beginPath();
+        ctx.arc(sx(cp.x), sz(cp.z), 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Truck dot.
+      ctx.fillStyle = "#ffd24a";
+      ctx.beginPath();
+      ctx.arc(sx(truckX), sz(truckZ), 4, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    draw();
+  }, [truckX, truckZ, track]);
+
+  const seconds = Math.floor(timeMs / 1000);
+  const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+  if (finished && result) {
+    return (
+      <section
+        className="flex flex-col items-center gap-2 rounded-xl bg-black/70 p-6 text-center"
+        data-testid="race-results"
+      >
+        <h2 className="text-2xl font-black">Race finished!</h2>
+        <p data-testid="result-time">
+          Total time: <strong>{(result.timeMs / 1000).toFixed(2)}s</strong>
+        </p>
+        {result.bestLapMs !== null && (
+          <p data-testid="result-best-lap">
+            Best lap: <strong>{(result.bestLapMs / 1000).toFixed(2)}s</strong>
+          </p>
+        )}
+        <button
+          type="button"
+          className="rounded bg-amber-400 px-4 py-2 font-semibold text-black"
+          data-testid="back-to-lobby"
+          onClick={() => {
+            // Leaving the results closes the room (owner rule allows it).
+            const go = () => {
+              window.location.assign("/lobby");
+            };
+            if (!raceId) {
+              go();
+              return;
+            }
+            void pb
+              .collection("races")
+              .getOne(raceId)
+              .then((race) => {
+                const roomId = race?.room;
+                if (typeof roomId === "string") {
+                  return pb.collection("rooms").update(roomId, { status: "closed" });
+                }
+              })
+              .then(go)
+              .catch(go);
+          }}
+        >
+          Back to lobby
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <div
+      className="pointer-events-none flex w-full items-start justify-between gap-3"
+      style={{ paddingTop: "var(--safe-top)" }}
+      data-testid="race-hud"
+    >
+      <div className="flex flex-col gap-1 rounded-xl bg-black/60 px-3 py-2 text-sm">
+        <span>
+          Lap <strong data-testid="hud-lap">{lap}</strong>/3
+        </span>
+        <span>
+          Time <strong data-testid="hud-time">{time}</strong>
+        </span>
+        <span>
+          Pos <strong data-testid="hud-pos">{position}</strong>
+        </span>
+        <span>
+          Speed <strong>{speed}</strong>
+        </span>
+      </div>
+      <div className="flex flex-col items-center gap-1">
+        <div className="rounded-xl border-2 border-amber-400/60 bg-black/60 p-2 text-xs">
+          <span className="opacity-80">Power-up</span>
+          <div
+            className="mt-1 flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-amber-400/60 text-lg"
+            data-testid="hud-powerup"
+          >
+            ·
+          </div>
+        </div>
+        <canvas
+          ref={canvasRef}
+          width={120}
+          height={90}
+          className="rounded-lg bg-black/60"
+          data-testid="hud-minimap"
+        />
+      </div>
+    </div>
+  );
+}

@@ -11,13 +11,16 @@ import type { getConfig as File_Lobby_getConfig } from './pages/lobby';
 import type { getConfig as File_LobbyRoomId_getConfig } from './pages/lobby/room/[id]';
 // prettier-ignore
 import type { getConfig as File_Login_getConfig } from './pages/login';
+// prettier-ignore
+import type { getConfig as File_RaceRaceId_getConfig } from './pages/race/[raceId]';
 
 // prettier-ignore
 type Page =
 | ({ path: '/' } & GetConfigResponse<typeof File_Index_getConfig>)
 | ({ path: '/lobby' } & GetConfigResponse<typeof File_Lobby_getConfig>)
 | ({ path: '/lobby/room/[id]' } & GetConfigResponse<typeof File_LobbyRoomId_getConfig>)
-| ({ path: '/login' } & GetConfigResponse<typeof File_Login_getConfig>);
+| ({ path: '/login' } & GetConfigResponse<typeof File_Login_getConfig>)
+| ({ path: '/race/[raceId]' } & GetConfigResponse<typeof File_RaceRaceId_getConfig>);
 
 // prettier-ignore
 declare module 'waku/router' {
