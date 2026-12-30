@@ -57,15 +57,15 @@ Producción: https://beercarrace.gatorojolab.com (deploy 6b3583c36fb2e064ac4a78d
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| pnpm typecheck / lint / format:check / test | PASS | 26 tests (truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify |
-| Física por unidad | PASS | Acelera/frena/reversa/giro en movimiento/no atraviesa muros/anti-stuck/bounds (8 tests) |
-| Vueltas por unidad | PASS | Orden obligatorio, anti-cheat, finish tras 3 vueltas (7 tests) |
-| Escena en dev | PASS | Screenshots: race-driving.png (camión girado/avanzando con bots en parrilla), race-after-drive.png (speed 19), p4-race-live.png (con sesión Herrera). Throttle sintético: speed 0→14→19→23. HUD a 10 Hz (time avanza) |
-| Flujo sala→carrera→cierre | PASS | Start race → rooms.started + races creado (API); ambos navegadores navegaron a /race/o43o3xrhh15kzum por realtime; Back to lobby → rooms.closed (API), tras fix de updateRule |
-| Producción | PASS | /race/test renderiza escena 3D y el camión acelera (Speed 12) en beercarrace.gatorojolab.com (deploy 6b3583c36fb2e064ac4a78d0) |
-| status.js / trace.js | PASS | Phase 4 merged, 5/5 VAL PASS, 15/15 tasks, 9/9 checks, trace sin gaps |
+| Check                                       | Result | Evidence                                                                                                                                                                                                              |
+| ------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pnpm typecheck / lint / format:check / test | PASS   | 26 tests (truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify                                                                                                             |
+| Física por unidad                           | PASS   | Acelera/frena/reversa/giro en movimiento/no atraviesa muros/anti-stuck/bounds (8 tests)                                                                                                                               |
+| Vueltas por unidad                          | PASS   | Orden obligatorio, anti-cheat, finish tras 3 vueltas (7 tests)                                                                                                                                                        |
+| Escena en dev                               | PASS   | Screenshots: race-driving.png (camión girado/avanzando con bots en parrilla), race-after-drive.png (speed 19), p4-race-live.png (con sesión Herrera). Throttle sintético: speed 0→14→19→23. HUD a 10 Hz (time avanza) |
+| Flujo sala→carrera→cierre                   | PASS   | Start race → rooms.started + races creado (API); ambos navegadores navegaron a /race/o43o3xrhh15kzum por realtime; Back to lobby → rooms.closed (API), tras fix de updateRule                                         |
+| Producción                                  | PASS   | /race/test renderiza escena 3D y el camión acelera (Speed 12) en beercarrace.gatorojolab.com (deploy 6b3583c36fb2e064ac4a78d0)                                                                                        |
+| status.js / trace.js                        | PASS   | Phase 4 merged, 5/5 VAL PASS, 15/15 tasks, 9/9 checks, trace sin gaps                                                                                                                                                 |
 
 ## Next steps
 

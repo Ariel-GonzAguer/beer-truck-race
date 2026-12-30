@@ -1,11 +1,27 @@
 import Phaser from "phaser";
 
+import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
+import { createBot, stepBot, type BotDriver } from "./bot-driver";
+import { takeRaceSession } from "./race-session";
 import { createLapTracker, progressLap, type LapState } from "./lap-tracker";
+import { rankRacers, type RankEntry } from "./race-ranking";
+import { createRemoteTruck, sampleFromState, type RemoteView } from "./remote-truck";
 import { getTrack, type TrackData, type Vec2 } from "./track";
 import { buildTruck, type TruckMesh } from "./truck-builder";
-import { distTo, stepTruck, type TruckInput, type TruckState } from "./truck-physics";
+import { stepTruck, type TruckInput, type TruckState } from "./truck-physics";
+
+/** Publish rate for the local truck state (ms). */
+const PUBLISH_MS = 1000 / 12;
+/** How long we wait after everyone finished before showing results (ms). */
+const RESULTS_GRACE_MS = 3000;
+/** Hard timeout for the whole race (ms). */
+const RACE_TIMEOUT_MS = 10 * 60 * 1000;
+/** Bot user ids are synthetic: bot_<slot>. */
+export function botUserId(slot: number): string {
+  return `bot_${slot}`;
+}
 
 /** Total race time for results, in ms. */
 export interface RaceResult {
@@ -14,17 +30,26 @@ export interface RaceResult {
   laps: number;
 }
 
+export interface RaceRankView {
+  id: string;
+  name: string;
+  isBot: boolean;
+  finished: boolean;
+  totalTimeMs: number;
+  bestLapMs: number | null;
+  position: number;
+}
+
 /**
  * 3D race scene: a brewery-yard circuit with walls and obstacles, the
- * player's beer truck driven by keyboard or touch, bot placeholder trucks
- * on the grid, lap/checkpoint tracking and a chase camera.
+ * player's beer truck driven by keyboard or touch, online opponents
+ * (interpolated from race_states) and deterministic bot trucks.
  */
 export class RaceScene extends Phaser.Scene {
   private world!: Phaser.GameObjects.World3D;
   private track!: TrackData;
   private truck!: TruckMesh;
   private state!: TruckState;
-  private bots: TruckMesh[] = [];
   private lapTracker!: LapState;
   private lapStart = 0;
   private raceStart = 0;
@@ -37,17 +62,32 @@ export class RaceScene extends Phaser.Scene {
   private pointerActive = false;
   private pointerX = 0;
   private hudAccum = 0;
+  private publishAccum = 0;
+
+  // Online mode.
+  private raceId: string | null = null;
+  private myUserId: string | null = null;
+  private botSeed = 1;
+  private botCount = 0;
+  private bots: BotDriver[] = [];
+  private botMeshes: TruckMesh[] = [];
+  private remotes = new Map<string, ReturnType<typeof createRemoteTruck>>();
+  private remoteMeshes = new Map<string, TruckMesh>();
+  private remoteNames = new Map<string, string>();
+  private unsubStates: (() => void) | null = null;
+  private raceFinishedAt: number | null = null;
 
   constructor() {
     super("RaceScene");
   }
 
-  init(data: { trackId?: string }): void {
-    this.track = getTrack(data?.trackId);
-    this.registry.set(
-      "trackId",
-      this.track === getTrack("brewery-yard") ? "brewery-yard" : "custom",
-    );
+  init(): void {
+    const data = takeRaceSession();
+    this.track = getTrack(data.trackId);
+    this.raceId = data.raceId ?? null;
+    this.botSeed = data.botSeed ?? 1;
+    this.botCount = data.botCount ?? 0;
+    this.myUserId = data.myUserId ?? pb.authStore.record?.id ?? null;
   }
 
   create(): void {
@@ -102,10 +142,10 @@ export class RaceScene extends Phaser.Scene {
     this.track.checkpoints.forEach((cp, i) => {
       this.world
         .addCone(cp.x, 1.2, cp.z, 0.8, 2.4, undefined, undefined, 10)
-        .setTint([0xd4c24a, 0x7ad4c2, 0xd47a9a][i % 3]);
+        .setTint([0xd4c24a, 0x7ad4c2, 0xd47a9a][i % 3] ?? 0xd4c24a);
     });
 
-    // Player truck + bot placeholders on the grid.
+    // Player truck on the grid.
     this.truck = buildTruck(
       this.world,
       this.track.spawn.x,
@@ -118,14 +158,23 @@ export class RaceScene extends Phaser.Scene {
       heading: this.track.spawn.heading,
       speed: 0,
     };
-    for (const bot of this.track.botSpawns) {
-      this.bots.push(buildTruck(this.world, bot.x, bot.z, bot.heading, 0x9a3a3a));
+
+    // Deterministic bots fill the grid.
+    const slots = this.online ? this.botCount : this.track.botSpawns.length;
+    for (let slot = 0; slot < slots; slot++) {
+      const spawn = this.track.botSpawns[slot % this.track.botSpawns.length]!;
+      const bot = createBot({
+        seed: this.botSeed,
+        slot,
+        spawn: { x: spawn.x, z: spawn.z, heading: spawn.heading },
+      });
+      this.bots.push(bot);
+      const mesh = buildTruck(this.world, spawn.x, spawn.z, spawn.heading, 0x9a3a3a);
+      this.botMeshes.push(mesh);
+      this.remoteNames.set(botUserId(slot), `Bot ${slot + 1}`);
     }
 
     this.world.addLight(0, 20, 0, 120, 0xffd9a0, 0.9);
-
-    // Chase camera handled manually in update (lerp + clamp; no FollowControl,
-    // which steals pointer input from the scene).
 
     // Input.
     this.keys = this.input.keyboard?.addKeys("W,A,S,D,UP,LEFT,DOWN,RIGHT") as
@@ -147,20 +196,84 @@ export class RaceScene extends Phaser.Scene {
     this.raceStart = this.time.now;
     this.lapStart = this.time.now;
 
+    // Subscribe to remote humans' states in online mode.
+    if (this.online && this.raceId) {
+      void this.subscribeStates();
+    }
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.bots = [];
+      this.unsubStates?.();
+      this.unsubStates = null;
     });
   }
 
+  private get online(): boolean {
+    return this.raceId !== null;
+  }
+
+  /** Subscribes to race_states for this race and spawns remote meshes. */
+  private async subscribeStates(): Promise<void> {
+    try {
+      const un = await pb
+        .collection("race_states")
+        .subscribe(this.raceId ? `${this.raceId}_*` : "*", (e) => {
+          const event = recordEventSchema.safeParse(e);
+          if (!event.success) return;
+          if (event.data.action === "delete") {
+            const id = String(event.data.record.id ?? "");
+            this.remotes.delete(id);
+            this.remoteMeshes.get(id)?.container.destroy();
+            this.remoteMeshes.delete(id);
+            return;
+          }
+          const state = raceStateSchema.safeParse(event.data.record);
+          if (!state.success) return;
+          if (state.data.user === this.myUserId) return; // own echo
+          let remote = this.remotes.get(state.data.id);
+          if (!remote) {
+            remote = createRemoteTruck();
+            this.remotes.set(state.data.id, remote);
+            const mesh = buildTruck(
+              this.world,
+              state.data.x,
+              state.data.z,
+              state.data.heading,
+              0x3a6ea5,
+            );
+            this.remoteMeshes.set(state.data.id, mesh);
+            this.remoteNames.set(state.data.id, state.data.user);
+            void this.fetchName(state.data.user);
+          }
+          remote.push(sampleFromState(state.data));
+        });
+      this.unsubStates = un;
+    } catch {
+      // Offline or no permission: race continues solo.
+    }
+  }
+
+  /** Resolves the display name of a remote human via player_names. */
+  private async fetchName(userId: string): Promise<void> {
+    try {
+      const row = await pb.collection("player_names").getOne(userId);
+      const name = String(row.name ?? userId);
+      this.remoteNames.set(userId, name);
+      this.remoteNames.set(`${this.raceId}_${userId}`, name);
+    } catch {
+      // Keep the raw id.
+    }
+  }
+
   update(time: number, delta: number): void {
-    if (!this.truck || this.finished) return;
+    if (!this.truck || this.finished === undefined) return;
+    if (this.finished) return;
     const seconds = delta / 1000;
 
     const input = this.readInput();
     const next = stepTruck(this.state, input, this.track, seconds);
     this.state = next;
 
-    // Sync the mesh: position + heading + rolling wheels.
+    // Sync the local mesh.
     this.truck.container.x = next.x;
     this.truck.container.z = next.z;
     this.truck.container.rotationY = next.heading;
@@ -169,24 +282,29 @@ export class RaceScene extends Phaser.Scene {
       wheel.rotationX -= roll;
     }
 
-    // Chase camera: lerp behind the truck, clamped height, no wall clipping.
+    // Chase camera: lerp behind the truck, clamped height.
     const cam = this.world.camera;
     const heading = next.heading;
     const camDist = 9;
     const camHeight = 4.5;
-    // Behind the truck is +z of its local frame (forward is -z).
     const sin = Math.sin(heading);
     const cos = Math.cos(heading);
     const targetX = next.x + sin * camDist;
     const targetZ = next.z + cos * camDist;
     const targetY = Math.max(camHeight, 3);
-    const lerp = 1 - Math.pow(0.001, seconds); // frame-rate independent ~0.12 at 60fps
+    const lerp = 1 - Math.pow(0.001, seconds);
     cam.setPosition(
       cam.x + (targetX - cam.x) * lerp,
       cam.y + (targetY - cam.y) * lerp,
       cam.z + (targetZ - cam.z) * lerp,
     );
     cam.lookAt(next.x, 1, next.z);
+
+    // Bots step deterministically (always, both offline and online).
+    this.stepBots(time, seconds);
+
+    // Remote humans interpolation.
+    this.stepRemotes();
 
     // Laps.
     const point: Vec2 = { x: next.x, z: next.z };
@@ -198,36 +316,359 @@ export class RaceScene extends Phaser.Scene {
     }
     this.lapTracker = res.tracker;
 
-    if (this.lapTracker.finished) {
-      this.finished = true;
-      const result: RaceResult = {
-        timeMs: time - this.raceStart,
-        bestLapMs: this.bestLapMs,
-        laps: 3,
-      };
-      useRaceStore.getState().setResult(result);
-      useRaceStore.getState().setFinished(true);
+    const iFinished = this.lapTracker.finished;
+    if (iFinished && this.raceFinishedAt === null) {
+      this.raceFinishedAt = time;
+    }
+
+    // Ranking over humans + bots.
+    const rank = this.buildRank(time);
+
+    // Results grace: after the local player finished, wait for the rest (or timeout).
+    if (this.raceFinishedAt !== null && time - this.raceFinishedAt > RESULTS_GRACE_MS) {
+      this.finishRace(time, rank);
       return;
+    }
+    if (time - this.raceStart > RACE_TIMEOUT_MS) {
+      this.finishRace(time, rank);
+      return;
+    }
+
+    // Publish my state at ~12 Hz (online mode, before finishing).
+    if (this.online && !iFinished) {
+      this.publishAccum += delta;
+      if (this.publishAccum >= PUBLISH_MS) {
+        this.publishAccum = 0;
+        void this.publishState(next, rank);
+      }
     }
 
     // HUD updates throttled to ~10 Hz.
     this.hudAccum += delta;
     if (this.hudAccum >= 100) {
       this.hudAccum = 0;
-      const position = this.estimatePosition(point);
+      const myEntry = rank.entries.find((e) => e.id === this.myUserId);
       useRaceStore.getState().setHud({
         lap: this.lapTracker.lap,
         checkpointIndex: this.lapTracker.checkpointIndex,
         timeMs: time - this.raceStart,
-        position,
+        position: myEntry ? (rank.positions.get(this.myUserId ?? "") ?? 1) : 1,
         truckX: next.x,
         truckZ: next.z,
         speed: Math.round(Math.abs(next.speed) * 10),
       });
+      useRaceStore.getState().setRanking(rank.views);
     }
 
     // Demo store keeps working for the shared HUD speed widget.
     useGameStore.getState().setSpeed(Math.round(Math.abs(next.speed) * 10));
+  }
+
+  private stepBots(time: number, seconds: number): void {
+    const elapsedMs = time - this.raceStart;
+    for (let i = 0; i < this.bots.length; i++) {
+      const bot = this.bots[i];
+      if (!bot) continue;
+      const res = stepBot(bot, this.track, seconds, elapsedMs);
+      this.bots[i] = res.driver;
+      const mesh = this.botMeshes[i];
+      if (mesh) {
+        mesh.container.x = res.driver.state.x;
+        mesh.container.z = res.driver.state.z;
+        mesh.container.rotationY = res.driver.state.heading;
+        const roll = (res.driver.state.speed * seconds) / 0.35;
+        for (const wheel of mesh.wheels) {
+          wheel.rotationX -= roll;
+        }
+      }
+    }
+  }
+
+  private stepRemotes(): void {
+    const now = Date.now();
+    for (const [id, remote] of this.remotes) {
+      const view = remote.sample(now);
+      if (!view) continue;
+      this.applyRemoteView(id, view);
+    }
+  }
+
+  private applyRemoteView(id: string, view: RemoteView): void {
+    let mesh = this.remoteMeshes.get(id);
+    if (!mesh) {
+      mesh = buildTruck(this.world, view.x, view.z, view.heading, 0x3a6ea5);
+      this.remoteMeshes.set(id, mesh);
+    }
+    mesh.container.x = view.x;
+    mesh.container.z = view.z;
+    mesh.container.rotationY = view.heading;
+    // Disconnected: fade the truck out.
+    mesh.container.setAlpha?.(view.disconnected ? 0.35 : 1);
+    void view.finished;
+  }
+
+  /** Builds the live ranking over the local player, remote humans and bots. */
+  private buildRank(time: number): {
+    entries: RankEntry[];
+    positions: Map<string, number>;
+    views: RaceRankView[];
+  } {
+    const entries: RankEntry[] = [];
+    const nextCp = (idx: number): Vec2 | null =>
+      this.track.checkpoints[idx] ?? this.track.checkpoints[0] ?? null;
+
+    entries.push({
+      id: this.myUserId ?? "me",
+      name: "You",
+      finished: this.lapTracker.finished,
+      lap: this.lapTracker.lap,
+      checkpointIndex: this.lapTracker.checkpointIndex,
+      point: { x: this.state.x, z: this.state.z },
+      nextCheckpoint: nextCp(this.lapTracker.checkpointIndex),
+      totalTimeMs: time - this.raceStart,
+      bestLapMs: this.bestLapMs,
+    });
+
+    for (const [stateId, remote] of this.remotes) {
+      const view = remote.sample();
+      if (!view) continue;
+      const userId = stateId.includes("_") ? stateId.slice(stateId.indexOf("_") + 1) : stateId;
+      entries.push({
+        id: userId,
+        name: this.remoteNames.get(stateId) ?? userId,
+        finished: view.finished,
+        lap: view.lap,
+        checkpointIndex: view.checkpointIndex,
+        point: { x: view.x, z: view.z },
+        nextCheckpoint: view.finished ? null : nextCp(view.checkpointIndex),
+        totalTimeMs: time - this.raceStart,
+        bestLapMs: null,
+      });
+    }
+
+    for (let i = 0; i < this.bots.length; i++) {
+      const bot = this.bots[i];
+      if (!bot) continue;
+      entries.push({
+        id: botUserId(i),
+        name: this.remoteNames.get(botUserId(i)) ?? `Bot ${i + 1}`,
+        finished: bot.finished,
+        lap: bot.lap,
+        checkpointIndex: bot.checkpointIndex,
+        point: { x: bot.state.x, z: bot.state.z },
+        nextCheckpoint: bot.finished ? null : nextCp(bot.checkpointIndex),
+        totalTimeMs: bot.finished ? bot.totalTimeMs : time - this.raceStart,
+        bestLapMs: bot.bestLapMs,
+      });
+    }
+
+    const ranked = rankRacers(entries);
+    const positions = new Map<string, number>();
+    const views: RaceRankView[] = [];
+    ranked.forEach((e, idx) => {
+      positions.set(e.id, idx + 1);
+      views.push({
+        id: e.id,
+        name: e.name,
+        isBot: e.id.startsWith("bot_"),
+        finished: e.finished,
+        totalTimeMs: e.totalTimeMs,
+        bestLapMs: e.bestLapMs,
+        position: idx + 1,
+      });
+    });
+    return { entries, positions, views };
+  }
+
+  /** Publishes the local truck state to race_states (upsert by composite id). */
+  private async publishState(
+    next: TruckState,
+    rank: {
+      positions: Map<string, number>;
+    },
+  ): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    const id = `${this.raceId}_${this.myUserId}`;
+    const payload = {
+      id,
+      race: this.raceId,
+      user: this.myUserId,
+      x: Math.round(next.x * 100) / 100,
+      z: Math.round(next.z * 100) / 100,
+      heading: Math.round(next.heading * 1000) / 1000,
+      speed: Math.round(next.speed * 100) / 100,
+      lap: this.lapTracker.lap,
+      checkpointIndex: this.lapTracker.checkpointIndex,
+      position: rank.positions.get(this.myUserId) ?? 1,
+      finished: this.lapTracker.finished,
+    };
+    try {
+      await pb.collection("race_states").create(payload);
+    } catch {
+      try {
+        await pb.collection("race_states").update(id, payload);
+      } catch {
+        // dropped frame; the next publish succeeds
+      }
+    }
+  }
+
+  /** Finalizes the race: writes results, updates stats, shows the podium. */
+  private finishRace(
+    time: number,
+    rank: {
+      entries: RankEntry[];
+      positions: Map<string, number>;
+      views: RaceRankView[];
+    },
+  ): void {
+    this.finished = true;
+    const myTime = time - this.raceStart;
+    const result: RaceResult = {
+      timeMs: myTime,
+      bestLapMs: this.bestLapMs,
+      laps: 3,
+    };
+    useRaceStore.getState().setResult(result);
+    useRaceStore.getState().setRanking(rank.views);
+    useRaceStore.getState().setFinished(true);
+
+    if (!this.online) return;
+
+    const myUserId = this.myUserId;
+    const myPosition = rank.positions.get(myUserId ?? "") ?? rank.views.length;
+    void this.writeMyResults(myUserId, myPosition, myTime, this.bestLapMs);
+    void this.writeBotResults(rank.entries);
+    void this.updatePlayerStats(myPosition, myTime, this.bestLapMs);
+  }
+
+  /** Writes the local human's race_result and marks their race_state finished. */
+  private async writeMyResults(
+    userId: string | null,
+    position: number,
+    timeMs: number,
+    bestLapMs: number | null,
+  ): Promise<void> {
+    if (!this.raceId || !userId) return;
+    try {
+      await pb.collection("race_results").create({
+        race: this.raceId,
+        user: userId,
+        position,
+        timeMs: Math.round(timeMs),
+      });
+    } catch {
+      // unique (race,user) may already exist from a previous finish; fine.
+    }
+    try {
+      const stateId = `${this.raceId}_${userId}`;
+      await pb.collection("race_states").update(stateId, {
+        finished: true,
+        position,
+        lap: 3,
+      });
+    } catch {
+      // best effort
+    }
+    void bestLapMs;
+  }
+
+  /** Host-side: persists bot results (idempotent per race+user). */
+  private async writeBotResults(entries: RankEntry[]): Promise<void> {
+    if (!this.raceId) return;
+    // Only the first human by rank persists bots to avoid duplicates.
+    const humans = entries.filter((e) => !e.id.startsWith("bot_"));
+    const host = rankedFirst(humans, this.myUserId);
+    if (host !== (this.myUserId ?? "me")) return;
+    for (const e of entries) {
+      if (!e.id.startsWith("bot_")) continue;
+      const botIdx = Number(e.id.slice(4)) || 0;
+      const bot = this.bots[botIdx];
+      if (!bot || !bot.finished) continue;
+      const position = rankRacers(entries).findIndex((x) => x.id === e.id) + 1;
+      const timeMs = Math.round(e.totalTimeMs);
+      try {
+        await pb.collection("race_results").create({
+          race: this.raceId,
+          user: e.id,
+          position,
+          timeMs,
+        });
+      } catch {
+        // already persisted (unique race+user); fine
+      }
+    }
+  }
+
+  /** Updates the local player's aggregated stats (self write). */
+  private async updatePlayerStats(
+    position: number,
+    timeMs: number,
+    bestLapMs: number | null,
+  ): Promise<void> {
+    const userId = this.myUserId;
+    if (!userId) return;
+    try {
+      let stats: Record<string, unknown> | null = null;
+      try {
+        stats = await pb.collection("player_stats").getFirstListItem(`user = '${userId}'`);
+      } catch {
+        stats = null;
+      }
+      if (stats) {
+        const races = Number(stats.races ?? 0) + 1;
+        const wins = Number(stats.wins ?? 0) + (position === 1 ? 1 : 0);
+        const podiums = Number(stats.podiums ?? 0) + (position <= 3 ? 1 : 0);
+        const prevBest = Number(stats.bestTimeMs ?? 0);
+        const bestTimeMs =
+          bestLapMs !== null && (prevBest === 0 || timeMs < prevBest)
+            ? Math.round(timeMs)
+            : prevBest;
+        await pb.collection("player_stats").update(String(stats.id), {
+          races,
+          wins,
+          podiums,
+          bestTimeMs,
+        });
+      } else {
+        await pb.collection("player_stats").create({
+          user: userId,
+          races: 1,
+          wins: position === 1 ? 1 : 0,
+          podiums: position <= 3 ? 1 : 0,
+          bestTimeMs: bestLapMs !== null ? Math.round(timeMs) : 0,
+        });
+      }
+    } catch {
+      // best effort
+    }
+  }
+
+  /** Closes the room and cleans race_states (host only, best effort). */
+  async closeRace(): Promise<void> {
+    if (!this.raceId) return;
+    try {
+      const race = await pb.collection("races").getOne(this.raceId);
+      const roomId = race?.room;
+      if (typeof roomId === "string") {
+        await pb.collection("rooms").update(roomId, { status: "closed" });
+      }
+    } catch {
+      // best effort
+    }
+    try {
+      const states = await pb.collection("race_states").getList(1, 50, {
+        filter: `race = '${this.raceId}'`,
+      });
+      for (const s of states.items) {
+        void pb
+          .collection("race_states")
+          .delete(s.id)
+          .catch(() => {});
+      }
+    } catch {
+      // best effort
+    }
   }
 
   private readInput(): TruckInput {
@@ -242,37 +683,21 @@ export class RaceScene extends Phaser.Scene {
       steer = Phaser.Math.Clamp((this.pointerX - mid) / (this.scale.width / 3), -1, 1);
       throttle = 1;
     }
-    if (import.meta.env.DEV) {
-      // Temporary input diagnostics (Phase 4 validation); remove at polish.
-      if (steer !== 0 || throttle !== 0) {
-        console.debug("[race-input]", { steer, throttle, pointer: this.pointerActive });
-      }
-    }
     return { steer, throttle };
   }
+}
 
-  /**
-   * Estimated race position: laps completed (desc) then distance to the
-   * next checkpoint (asc). Real ranking arrives with sync in Phase 5.
-   */
-  private estimatePosition(point: Vec2): number {
-    let ahead = 0;
-    for (const bot of this.bots) {
-      const botPoint: Vec2 = { x: bot.container.x, z: bot.container.z };
-      const botDist = distTo(botPoint, this.track.checkpoints[0]!);
-      const cp = this.track.checkpoints[this.lapTracker.checkpointIndex];
-      const myDist = cp ? distTo(point, cp) : 0;
-      if (botDist < myDist) ahead += 1;
-    }
-    return ahead + 1;
-  }
+/** First human by rank: the one who persists bot results. */
+function rankedFirst(humans: RankEntry[], myUserId: string | null): string {
+  if (humans.length === 0) return myUserId ?? "me";
+  return humans[0]?.id ?? myUserId ?? "me";
 }
 
 /**
  * Creates the Phaser game for the race scene on the given parent.
  *
  * @example
- * const game = createRaceGame(parent);
+ * const game = createRaceGame(parent); // session via setRaceSession()
  */
 export function createRaceGame(parent: HTMLElement): Phaser.Game {
   return new Phaser.Game({

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { RaceHud } from "./race-hud";
+import { setRaceSession } from "../game/race-session";
 import { useRaceStore } from "../stores/use-race-store";
 
 /**
@@ -10,9 +11,21 @@ import { useRaceStore } from "../stores/use-race-store";
  * the HUD. Destroys the game on unmount.
  *
  * @example
- * <RaceCanvas trackId="brewery-yard" />
+ * <RaceCanvas trackId="brewery-yard" raceId="abc" botSeed={42} botCount={6} myUserId="u1" />
  */
-export function RaceCanvas({ trackId, raceId }: { trackId?: string; raceId?: string }) {
+export function RaceCanvas({
+  trackId,
+  raceId,
+  botSeed,
+  botCount,
+  myUserId,
+}: {
+  trackId?: string;
+  raceId?: string;
+  botSeed?: number;
+  botCount?: number;
+  myUserId?: string;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,6 +37,7 @@ export function RaceCanvas({ trackId, raceId }: { trackId?: string; raceId?: str
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
 
     useRaceStore.getState().reset();
+    setRaceSession({ trackId, raceId, botSeed, botCount, myUserId });
 
     import("../game/race-scene")
       .then(({ createRaceGame }) => {

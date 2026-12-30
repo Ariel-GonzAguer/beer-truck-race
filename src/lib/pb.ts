@@ -54,10 +54,29 @@ export const raceSchema = z.object({
   room: z.string(),
   trackId: z.string(),
   status: z.enum(["pending", "running", "finished"]),
+  botSeed: z.number().int().min(0).optional(),
+  botCount: z.number().int().min(0).max(6).optional(),
   created: z.string(),
   updated: z.string(),
 });
 export type Race = z.infer<typeof raceSchema>;
+
+/** Live truck state published by each human racer (~12 Hz). */
+export const raceStateSchema = z.object({
+  id: z.string(),
+  race: z.string(),
+  user: z.string(),
+  x: z.number(),
+  z: z.number(),
+  heading: z.number(),
+  speed: z.number(),
+  lap: z.number().int().min(1).max(3),
+  checkpointIndex: z.number().int().min(0).max(2),
+  position: z.number().int().min(1).max(8),
+  finished: z.boolean(),
+  updated: z.string(),
+});
+export type RaceState = z.infer<typeof raceStateSchema>;
 
 /** Per-player result of a race. */
 export const raceResultSchema = z.object({

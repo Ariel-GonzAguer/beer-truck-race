@@ -186,13 +186,18 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     if (!isHost || !room) return;
     const humanSeats = seats.length;
     if (humanSeats < 2) return;
+    // Fill the grid with bots if enabled: maxPlayers minus humans.
+    const botCount = room.botsFill ? Math.max(room.maxPlayers - humanSeats, 0) : 0;
+    const botSeed = Math.floor(Math.random() * 1_000_000);
     await pb.collection("rooms").update(roomId, { status: "started" });
     await pb.collection("races").create({
       room: roomId,
       trackId: "brewery-yard",
       status: "pending",
+      botSeed,
+      botCount,
     });
-    setError("Race created! (driving arrives in Phase 4)");
+    setError("Race created!");
   };
 
   const onCloseRoom = async () => {

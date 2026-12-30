@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { RaceResult } from "../game/race-scene";
+import type { RaceRankView, RaceResult } from "../game/race-scene";
 
 interface RaceHud {
   lap: number;
@@ -16,9 +16,12 @@ interface RaceState {
   hud: RaceHud;
   finished: boolean;
   result: RaceResult | null;
+  /** Live ranking of all racers (humans + bots). */
+  ranking: RaceRankView[];
   setHud: (hud: Partial<RaceHud>) => void;
   setFinished: (finished: boolean) => void;
   setResult: (result: RaceResult) => void;
+  setRanking: (ranking: RaceRankView[]) => void;
   reset: () => void;
 }
 
@@ -41,13 +44,16 @@ export const useRaceStore = create<RaceState>((set) => ({
   },
   finished: false,
   result: null,
+  ranking: [],
   setHud: (hud) => set((s) => ({ hud: { ...s.hud, ...hud } })),
   setFinished: (finished) => set({ finished }),
   setResult: (result) => set({ result }),
+  setRanking: (ranking) => set({ ranking }),
   reset: () =>
     set({
       hud: { lap: 1, checkpointIndex: 0, timeMs: 0, position: 1, truckX: 0, truckZ: 0, speed: 0 },
       finished: false,
       result: null,
+      ranking: [],
     }),
 }));

@@ -22,6 +22,7 @@ export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string
   const truckZ = useRaceStore((s) => s.hud.truckZ);
   const finished = useRaceStore((s) => s.finished);
   const result = useRaceStore((s) => s.result);
+  const ranking = useRaceStore((s) => s.ranking);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const track = getTrack(trackId);
 
@@ -88,6 +89,20 @@ export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string
           <p data-testid="result-best-lap">
             Best lap: <strong>{(result.bestLapMs / 1000).toFixed(2)}s</strong>
           </p>
+        )}
+        {ranking.length > 0 && (
+          <ol className="flex flex-col gap-1 text-sm" data-testid="result-podium">
+            {ranking.map((r) => (
+              <li key={r.id} className="flex items-center gap-2">
+                <span className="w-5 font-bold">{r.position}</span>
+                <span>{r.name}</span>
+                {r.isBot && <span className="opacity-60">(bot)</span>}
+                <span className="ml-2 opacity-80">
+                  {r.finished ? `${(r.totalTimeMs / 1000).toFixed(2)}s` : "DNF"}
+                </span>
+              </li>
+            ))}
+          </ol>
         )}
         <button
           type="button"
