@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 
@@ -43,26 +43,35 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     let cancelled = false;
     const unsubs: Array<() => void> = [];
 
+    /** userId -> display name cache, shared by list and realtime paths. */
+    const names = new Map<string, string>();
+
+    const resolveName = async (userId: string): Promise<string> => {
+      const hit = names.get(userId);
+      if (hit) return hit;
+      try {
+        // player_names is publicly readable (id = user id, name field).
+        const row = await pb.collection("player_names").getOne(userId);
+        const name = String(row.name ?? userId);
+        names.set(userId, name);
+        return name;
+      } catch {
+        return userId;
+      }
+    };
+
     const applySeats = (rows: unknown[]) => {
-      // Resolve display names from the users collection (cached per id).
       const parsed = rows
         .map((r) => roomPlayerSchema.safeParse(r))
         .filter((r) => r.success)
         .map((r) => r.data);
       void Promise.all(
-        parsed.map(async (seat) => {
-          try {
-            const u = await pb.collection("users").getOne(seat.user);
-            return {
-              id: seat.id,
-              userId: seat.user,
-              name: String(u.name ?? seat.user),
-              ready: seat.ready,
-            };
-          } catch {
-            return { id: seat.id, userId: seat.user, name: seat.user, ready: seat.ready };
-          }
-        }),
+        parsed.map(async (seat) => ({
+          id: seat.id,
+          userId: seat.user,
+          name: await resolveName(seat.user),
+          ready: seat.ready,
+        })),
       ).then((views) => {
         if (!cancelled) setSeats(views);
       });
@@ -102,16 +111,14 @@ export default function RoomPage({ roomId }: { roomId: string }) {
           }
           const seat = roomPlayerSchema.safeParse(event.data.record);
           if (!seat.success) return;
-          setSeats((prev) => {
-            const rest = prev.filter((s) => s.id !== seat.data.id);
-            const existing = prev.find((s) => s.id === seat.data.id);
-            const view: SeatView = {
-              id: seat.data.id,
-              userId: seat.data.user,
-              name: existing?.name ?? seat.data.user,
-              ready: seat.data.ready,
-            };
-            return [...rest, view];
+          const seatId = seat.data.id;
+          const seatUser = seat.data.user;
+          const seatReady = seat.data.ready;
+          void resolveName(seatUser).then((name) => {
+            setSeats((prev) => {
+              const rest = prev.filter((s) => s.id !== seatId);
+              return [...rest, { id: seatId, userId: seatUser, name, ready: seatReady }];
+            });
           });
         });
         unsubs.push(un1);

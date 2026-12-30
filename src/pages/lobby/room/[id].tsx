@@ -8,6 +8,6 @@ export default function RoomRoute({ params }: PageProps<"/lobby/room/[id]">) {
 
 export const getConfig = async () => {
   return {
-    render: "static",
+    render: "dynamic",
   } as const;
 };

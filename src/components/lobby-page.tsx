@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 
@@ -123,6 +123,17 @@ export default function LobbyPage() {
     }
     goToRoom(room.id);
   };
+
+  // The auth store rehydrates on mount; render a stable shell until then to
+  // avoid an SSR/client hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return <main className="opacity-0">Loading lobby…</main>;
+  }
 
   if (!user) {
     return (

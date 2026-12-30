@@ -21,6 +21,27 @@ function currentUser(): GameUser | null {
 }
 
 /**
+ * Mirrors the signed-in user's display name into the public `player_names`
+ * collection (id = user id) so other players can see it. Fails silently:
+ * a missing row only degrades to showing the raw id.
+ *
+ * @example
+ * await syncPlayerName("u1", "Herrera");
+ */
+async function syncPlayerName(userId: string, name: string): Promise<void> {
+  if (!name) return;
+  try {
+    await pb.collection("player_names").create({ id: userId, name });
+  } catch {
+    try {
+      await pb.collection("player_names").update(userId, { name });
+    } catch {
+      // best effort
+    }
+  }
+}
+
+/**
  * Auth state backed by the PocketBase authStore, with zod-validated user
  * records. Session persists across reloads via the SDK's local storage.
  *
@@ -37,7 +58,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ loading: true, error: null });
     try {
       await pb.collection("users").authWithPassword(email, password);
-      set({ user: currentUser(), loading: false });
+      const me = currentUser();
+      if (me) void syncPlayerName(me.id, me.name);
+      set({ user: me, loading: false });
     } catch {
       set({ error: "Invalid email or password", loading: false });
     }
@@ -48,7 +71,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await pb.collection("users").create({ email, password, passwordConfirm: password, name });
       await pb.collection("users").authWithPassword(email, password);
-      set({ user: currentUser(), loading: false });
+      const me = currentUser();
+      if (me) void syncPlayerName(me.id, me.name);
+      set({ user: me, loading: false });
     } catch {
       set({ error: "Could not create the account (email taken or weak password)", loading: false });
     }
@@ -67,7 +92,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const record = await pb.collection("users").authRefresh();
       const parsed = userSchema.safeParse(record.record);
-      set({ user: parsed.success ? parsed.data : null });
+      const me = parsed.success ? parsed.data : null;
+      if (me) void syncPlayerName(me.id, me.name);
+      set({ user: me });
     } catch {
       pb.authStore.clear();
       set({ user: null });
