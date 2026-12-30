@@ -50,11 +50,11 @@ export const BREWERY_YARD: TrackData = {
     { x: 0, z: 32 },
     { x: -45, z: 0 },
   ],
-  spawn: { x: 0, z: -30, heading: Math.PI / 2 },
+  spawn: { x: 0, z: -30, heading: -Math.PI / 2 },
   botSpawns: [
-    { x: 3, z: -26, heading: Math.PI / 2 },
-    { x: -3, z: -26, heading: Math.PI / 2 },
-    { x: 6, z: -22, heading: Math.PI / 2 },
+    { x: 3, z: -26, heading: -Math.PI / 2 },
+    { x: -3, z: -26, heading: -Math.PI / 2 },
+    { x: 6, z: -22, heading: -Math.PI / 2 },
   ],
 };
 

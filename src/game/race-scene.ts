@@ -214,38 +214,37 @@ export class RaceScene extends Phaser.Scene {
   /** Subscribes to race_states for this race and spawns remote meshes. */
   private async subscribeStates(): Promise<void> {
     try {
-      const un = await pb
-        .collection("race_states")
-        .subscribe(this.raceId ? `${this.raceId}_*` : "*", (e) => {
-          const event = recordEventSchema.safeParse(e);
-          if (!event.success) return;
-          if (event.data.action === "delete") {
-            const id = String(event.data.record.id ?? "");
-            this.remotes.delete(id);
-            this.remoteMeshes.get(id)?.container.destroy();
-            this.remoteMeshes.delete(id);
-            return;
-          }
-          const state = raceStateSchema.safeParse(event.data.record);
-          if (!state.success) return;
-          if (state.data.user === this.myUserId) return; // own echo
-          let remote = this.remotes.get(state.data.id);
-          if (!remote) {
-            remote = createRemoteTruck();
-            this.remotes.set(state.data.id, remote);
-            const mesh = buildTruck(
-              this.world,
-              state.data.x,
-              state.data.z,
-              state.data.heading,
-              0x3a6ea5,
-            );
-            this.remoteMeshes.set(state.data.id, mesh);
-            this.remoteNames.set(state.data.id, state.data.user);
-            void this.fetchName(state.data.user);
-          }
-          remote.push(sampleFromState(state.data));
-        });
+      const un = await pb.collection("race_states").subscribe("*", (e) => {
+        const event = recordEventSchema.safeParse(e);
+        if (!event.success) return;
+        if (event.data.action === "delete") {
+          const id = String(event.data.record.id ?? "");
+          this.remotes.delete(id);
+          this.remoteMeshes.get(id)?.container.destroy();
+          this.remoteMeshes.delete(id);
+          return;
+        }
+        const state = raceStateSchema.safeParse(event.data.record);
+        if (!state.success) return;
+        if (state.data.user === this.myUserId) return; // own echo
+        if (state.data.race !== this.raceId) return; // other race
+        const userId = state.data.user;
+        let remote = this.remotes.get(userId);
+        if (!remote) {
+          remote = createRemoteTruck();
+          this.remotes.set(userId, remote);
+          const mesh = buildTruck(
+            this.world,
+            state.data.x,
+            state.data.z,
+            state.data.heading,
+            0x3a6ea5,
+          );
+          this.remoteMeshes.set(userId, mesh);
+          void this.fetchName(userId);
+        }
+        remote.push(sampleFromState(state.data));
+      });
       this.unsubStates = un;
     } catch {
       // Offline or no permission: race continues solo.
@@ -258,7 +257,6 @@ export class RaceScene extends Phaser.Scene {
       const row = await pb.collection("player_names").getOne(userId);
       const name = String(row.name ?? userId);
       this.remoteNames.set(userId, name);
-      this.remoteNames.set(`${this.raceId}_${userId}`, name);
     } catch {
       // Keep the raw id.
     }
@@ -429,13 +427,12 @@ export class RaceScene extends Phaser.Scene {
       bestLapMs: this.bestLapMs,
     });
 
-    for (const [stateId, remote] of this.remotes) {
+    for (const [userId, remote] of this.remotes) {
       const view = remote.sample();
       if (!view) continue;
-      const userId = stateId.includes("_") ? stateId.slice(stateId.indexOf("_") + 1) : stateId;
       entries.push({
         id: userId,
-        name: this.remoteNames.get(stateId) ?? userId,
+        name: this.remoteNames.get(userId) ?? userId,
         finished: view.finished,
         lap: view.lap,
         checkpointIndex: view.checkpointIndex,
@@ -488,9 +485,7 @@ export class RaceScene extends Phaser.Scene {
     },
   ): Promise<void> {
     if (!this.raceId || !this.myUserId) return;
-    const id = `${this.raceId}_${this.myUserId}`;
     const payload = {
-      id,
       race: this.raceId,
       user: this.myUserId,
       x: Math.round(next.x * 100) / 100,
@@ -506,9 +501,17 @@ export class RaceScene extends Phaser.Scene {
       await pb.collection("race_states").create(payload);
     } catch {
       try {
-        await pb.collection("race_states").update(id, payload);
-      } catch {
-        // dropped frame; the next publish succeeds
+        const existing = await pb
+          .collection("race_states")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
+        await pb.collection("race_states").update(existing.id, payload);
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.debug(
+            "[race-publish] update failed",
+            JSON.stringify((err as { data?: unknown })?.data ?? {}).slice(0, 200),
+          );
+        }
       }
     }
   }

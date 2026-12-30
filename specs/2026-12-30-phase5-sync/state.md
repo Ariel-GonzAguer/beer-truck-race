@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implementing
 feature: phase5-sync
 branch: main
 base: main

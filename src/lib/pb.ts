@@ -12,6 +12,9 @@ import { z } from "zod";
 export const pb = new PocketBase(
   import.meta.env.VITE_POCKETBASE_URL ?? "https://pb-beer-race.gatorojolab.com",
 );
+// Race states publish at ~12 Hz with the same endpoint; the SDK's
+// auto-cancellation would kill every repeat request.
+pb.autoCancellation(false);
 
 /** Public shape of a game user (subset of the auth record). */
 export const userSchema = z.object({
