@@ -28,5 +28,5 @@
 ## TASK-005 (REQ-004) — Integración sala → carrera online
 
 - [x] 5.1. `races.botSeed` (campo) escrito por Start race; relleno de parrilla hasta maxPlayers con bots si botsFill.
-- [ ] 5.2. RaceScene online mode: usa raceId/raceStates/botSeed desde la página; el finish espera a todos (o timeout 10 min) y el host cierra la sala + limpia race_states.
+- [x] 5.2. RaceScene online mode: usa raceId/raceStates/botSeed desde la página; el finish espera a todos (o timeout 10 min) y el host cierra la sala + limpia race_states.
 - [x] 5.3. `waku router typegen` + typecheck + build verdes.

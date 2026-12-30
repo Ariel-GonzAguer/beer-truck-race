@@ -29,10 +29,10 @@
 
 ## Phase 5 — Sync online + bots autoritativos
 
-- [ ] Estado de carrera sincronizado por PocketBase realtime a ~12 Hz con interpolación client-side.
-- [ ] Bots simulados server-side (hook PocketBase o cron de la VPS) escribiendo estados a la sala.
-- [ ] Reconciliación básica y corrección de desyncs; latencia tolerada hasta 150 ms sin teleports.
-- [ ] Validación manual: 2 humanos + 6 bots en la misma carrera sin desyncs bloqueantes.
+- [x] Estado de carrera sincronizado por PocketBase realtime a ~12 Hz con interpolación client-side.
+- [x] Bots simulados deterministas client-side (misma física + semilla compartida en races.botSeed), decidido con Ariel: cero escritura de bots, sin desyncs por diseño.
+- [x] Reconciliación básica (buffer 100 ms, snap > 3 unidades) y latencia tolerada hasta 150 ms sin teleports.
+- [x] Validación manual: 2 humanos + 6 bots en la misma carrera sin desyncs bloqueantes.
 
 ## Phase 6 — Power-ups cerveceros y records
 

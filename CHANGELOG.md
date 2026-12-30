@@ -1,11 +1,17 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=2f1ddd0aa2805e2109e31f749e65e58ea9a52b21 -->
+<!-- sdd-changelog:last-commit=f02e9644a56a5b16b0ba8b29df1b39e22a5840 -->
 
-## 2026-12-30
+## 2026-12-30 (Phase 5)
 
-- Phase 4 — Carrera core 3D: escena RaceScene con circuito brewery-yard (muros, obstáculos, 3 checkpoints), camión con física propia testeable (aceleración, frenado, reversa, giro, colisiones anti-atasco), cámara persecutora, 3 vueltas con anti-cheat, HUD React a 10 Hz (vuelta, tiempo, posición, minimap, slot de power-up), pantalla de resultados y flujo completo sala → carrera por realtime → resultados → sala cerrada. Fix de regla: el owner puede cerrar salas started. Deploy productivo verificado en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase4-race)
+- Carrera online sincronizada: colección `race_states` (publish ~12 Hz por humano, reglas self, índice único race+user), interpolación con buffer de 100 ms y snap anti-teleport, desconexiones con fade. Bots deterministas client-side (misma truck-physics + IA de checkpoints con offset de carril, semilla compartida `races.botSeed`): cero escritura de bots y sin desyncs por diseño. Ranking real en vivo (finished/lap/checkpoint/distancia), race_results reales al terminar, player_stats agregadas, podio completo con humanos y bots, timeout de carrera de 10 min. Fixs: autoCancellation off en el SDK de PocketBase y spawn del track orientado al espacio abierto. Carrera online de 2 humanos + 6 bots verificada end-to-end; deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase5-sync)
+
+## 2026-12-30 (Phase 4)
+
+- Carrera core 3D: escena RaceScene con circuito brewery-yard (muros, obstáculos, 3 checkpoints), camión con física propia testeable (aceleración, frenado, reversa, giro, colisiones anti-atasco), cámara persecutora, 3 vueltas con anti-cheat, HUD React a 10 Hz (vuelta, tiempo, posición, minimap, slot de power-up), pantalla de resultados y flujo completo sala → carrera por realtime → resultados → sala cerrada. Fix de regla: el owner puede cerrar salas started. Deploy productivo verificado en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase4-race)
 
 ## 2026-12-29
 
 - Phase 3 — Lobby y salas realtime: lista de salas abiertas en vivo, creación de salas con código de invitación de 6 caracteres (índice único en la VPS), unirse por código con errores claros (no existe, llena, cerrada), sala de espera con JOIN/LEAVE realtime (675 ms), ready toggle persistente y Start race del host que crea el registro de carrera y saca la sala del lobby. Colección pública `player_names` para mostrar nombres entre jugadores. Deploy productivo verificado en https://beercarrace.gatorojolab.com (specs/2026-12-29-phase3-lobby)
+- Phase 1 — Scaffold: proyecto base con Waku 1.0.0-rc.8, TypeScript strict, pnpm, Phaser 4.3 y demo 3D (World3D) de camión cervecero con HUD Zustand, lint/format con oxlint/oxfmt, smoke tests con Vitest y deploy productivo en https://beer-truck-race.netlify.app. (specs/2026-12-29-phase1-scaffold)
+- Constitución del proyecto: mission, tech-stack (Waku + Phaser 4 + Zustand + PocketBase realtime en VPS) y roadmap de 6 fases. (specs/constitution)
