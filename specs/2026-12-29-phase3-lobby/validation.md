@@ -26,13 +26,13 @@
 
 ## Results
 
-| VAL | Resultado | Evidencia |
-| --- | --- | --- |
-| VAL-001 | NOT EXECUTED | - |
-| VAL-002 | NOT EXECUTED | - |
-| VAL-003 | NOT EXECUTED | - |
-| VAL-004 | NOT EXECUTED | - |
-| VAL-005 | NOT EXECUTED | - |
+| VAL     | Resultado    | Evidencia |
+| ------- | ------------ | --------- |
+| VAL-001 | NOT EXECUTED | -         |
+| VAL-002 | NOT EXECUTED | -         |
+| VAL-003 | NOT EXECUTED | -         |
+| VAL-004 | NOT EXECUTED | -         |
+| VAL-005 | NOT EXECUTED | -         |
 
 ## Definition of done
 

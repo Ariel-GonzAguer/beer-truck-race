@@ -1,0 +1,278 @@
+﻿"use client";
+
+import { useEffect, useState } from "react";
+
+import { pb, recordEventSchema, roomPlayerSchema, roomSchema, type Room } from "../lib/pb";
+import { useAuthStore } from "../stores/use-auth-store";
+import { useLobbyStore } from "../stores/use-lobby-store";
+
+interface SeatView {
+  id: string;
+  userId: string;
+  name: string;
+  ready: boolean;
+}
+
+/**
+ * Room waiting page: live seats with ready toggles, host controls
+ * (Start race / Close room) and leave. Route: /lobby/room/[id].
+ *
+ * @example
+ * <RoomPage roomId="abc123" />
+ */
+export default function RoomPage({ roomId }: { roomId: string }) {
+  const authUser = useAuthStore((s) => s.user);
+  const refreshAuth = useAuthStore((s) => s.refresh);
+  const joinRoom = useLobbyStore((s) => s.joinRoom);
+  const leaveRoom = useLobbyStore((s) => s.leaveRoom);
+
+  const [room, setRoom] = useState<Room | null>(null);
+  const [seats, setSeats] = useState<SeatView[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
+
+  const myUserId = authUser?.id ?? pb.authStore.record?.id ?? null;
+  const isHost = room !== null && myUserId !== null && room.owner === myUserId;
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  // Load the room, join if needed, and subscribe to seats + room updates.
+  useEffect(() => {
+    let cancelled = false;
+    const unsubs: Array<() => void> = [];
+
+    const applySeats = (rows: unknown[]) => {
+      // Resolve display names from the users collection (cached per id).
+      const parsed = rows
+        .map((r) => roomPlayerSchema.safeParse(r))
+        .filter((r) => r.success)
+        .map((r) => r.data);
+      void Promise.all(
+        parsed.map(async (seat) => {
+          try {
+            const u = await pb.collection("users").getOne(seat.user);
+            return {
+              id: seat.id,
+              userId: seat.user,
+              name: String(u.name ?? seat.user),
+              ready: seat.ready,
+            };
+          } catch {
+            return { id: seat.id, userId: seat.user, name: seat.user, ready: seat.ready };
+          }
+        }),
+      ).then((views) => {
+        if (!cancelled) setSeats(views);
+      });
+    };
+
+    const start = async () => {
+      setStatus("loading");
+      try {
+        const raw = await pb.collection("rooms").getOne(roomId);
+        const parsed = roomSchema.safeParse(raw);
+        if (!parsed.success) {
+          setStatus("missing");
+          return;
+        }
+        if (cancelled) return;
+        setRoom(parsed.data);
+
+        const joinResult = await joinRoom(roomId);
+        if (!joinResult.ok) {
+          setError(joinResult.error ?? "Could not join");
+        }
+
+        const seatsList = await pb.collection("room_players").getList(1, 50, {
+          filter: `room = '${roomId}'`,
+        });
+        if (cancelled) return;
+        applySeats(seatsList.items);
+
+        const un1 = await pb.collection("room_players").subscribe("*", (e) => {
+          const event = recordEventSchema.safeParse(e);
+          if (!event.success) return;
+          const record = event.data.record as Record<string, unknown>;
+          if (record.room !== roomId) return;
+          if (event.data.action === "delete") {
+            setSeats((prev) => prev.filter((s) => s.id !== event.data.record.id));
+            return;
+          }
+          const seat = roomPlayerSchema.safeParse(event.data.record);
+          if (!seat.success) return;
+          setSeats((prev) => {
+            const rest = prev.filter((s) => s.id !== seat.data.id);
+            const existing = prev.find((s) => s.id === seat.data.id);
+            const view: SeatView = {
+              id: seat.data.id,
+              userId: seat.data.user,
+              name: existing?.name ?? seat.data.user,
+              ready: seat.data.ready,
+            };
+            return [...rest, view];
+          });
+        });
+        unsubs.push(un1);
+
+        const un2 = await pb.collection("rooms").subscribe(roomId, (e) => {
+          const event = recordEventSchema.safeParse(e);
+          if (!event.success) return;
+          if (event.data.action === "delete") {
+            window.location.assign("/lobby");
+            return;
+          }
+          const r = roomSchema.safeParse(event.data.record);
+          if (r.success) setRoom(r.data);
+        });
+        unsubs.push(un2);
+
+        if (!cancelled) setStatus("ready");
+      } catch {
+        if (!cancelled) setStatus("missing");
+      }
+    };
+    void start();
+
+    return () => {
+      cancelled = true;
+      for (const un of unsubs) void un();
+    };
+  }, [roomId, joinRoom]);
+
+  const toggleReady = async () => {
+    if (!myUserId) return;
+    const mine = seats.find((s) => s.userId === myUserId);
+    if (!mine) return;
+    await pb.collection("room_players").update(mine.id, { ready: !mine.ready });
+  };
+
+  const onLeave = async () => {
+    if (!myUserId) return;
+    if (isHost) {
+      // Host leaving closes the room (drop-in of the update rule allows owner).
+      await pb.collection("rooms").update(roomId, { status: "closed" });
+      window.location.assign("/lobby");
+      return;
+    }
+    await leaveRoom(roomId, myUserId);
+    window.location.assign("/lobby");
+  };
+
+  const onStartRace = async () => {
+    if (!isHost || !room) return;
+    const humanSeats = seats.length;
+    if (humanSeats < 2) return;
+    await pb.collection("rooms").update(roomId, { status: "started" });
+    await pb.collection("races").create({
+      room: roomId,
+      trackId: "brewery-yard",
+      status: "pending",
+    });
+    setError("Race created! (driving arrives in Phase 4)");
+  };
+
+  const onCloseRoom = async () => {
+    if (!isHost) return;
+    await pb.collection("rooms").update(roomId, { status: "closed" });
+    window.location.assign("/lobby");
+  };
+
+  if (status === "loading") {
+    return <main className="opacity-70">Loading roomâ€¦</main>;
+  }
+  if (status === "missing" || !room) {
+    return (
+      <main className="flex flex-col items-center gap-3">
+        <p>Room not found or closed.</p>
+        <a href="/lobby" className="underline">
+          Back to lobby
+        </a>
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex w-full flex-col gap-6">
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-xl font-black">{room.name}</h1>
+          <p className="text-sm opacity-70">
+            {seats.length}/{room.maxPlayers} players Â· code{" "}
+            <span className="font-mono tracking-widest" data-testid="room-code">
+              {room.code ?? "â€”"}
+            </span>
+          </p>
+        </div>
+        <button type="button" onClick={() => void onLeave()} className="text-sm underline">
+          {isHost ? "Close & leave" : "Leave"}
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-amber-300" data-testid="room-note">
+          {error}
+        </p>
+      )}
+
+      <section className="flex flex-col gap-2 rounded-xl bg-black/40 p-4">
+        <h2 className="font-bold">Players</h2>
+        <ul className="flex flex-col gap-1 text-sm" data-testid="seat-list">
+          {seats.map((seat) => (
+            <li key={seat.id} className="flex items-center justify-between" data-testid="seat-row">
+              <span>
+                {seat.name}
+                {seat.userId === room.owner && <span className="opacity-60"> (host)</span>}
+              </span>
+              <span
+                data-testid="seat-ready"
+                className={seat.ready ? "text-green-400" : "opacity-50"}
+              >
+                {seat.ready ? "ready" : "not ready"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {myUserId && seats.some((s) => s.userId === myUserId) && (
+        <button
+          type="button"
+          onClick={() => void toggleReady()}
+          className="self-start rounded bg-amber-400 px-4 py-2 font-semibold text-black"
+          data-testid="ready-toggle"
+        >
+          {seats.find((s) => s.userId === myUserId)?.ready ? "Set not ready" : "Set ready"}
+        </button>
+      )}
+
+      {isHost && (
+        <section className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => void onStartRace()}
+            disabled={seats.length < 2}
+            className="rounded bg-green-500 px-4 py-2 font-semibold text-black disabled:opacity-40"
+            data-testid="start-race"
+          >
+            Start race
+          </button>
+          <button
+            type="button"
+            onClick={() => void onCloseRoom()}
+            className="rounded bg-red-500/80 px-4 py-2 font-semibold text-black"
+          >
+            Close room
+          </button>
+        </section>
+      )}
+
+      {room.status !== "open" && (
+        <p className="text-sm opacity-70" data-testid="room-status">
+          Room status: {room.status}
+        </p>
+      )}
+    </main>
+  );
+}

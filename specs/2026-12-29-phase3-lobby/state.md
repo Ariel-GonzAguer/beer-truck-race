@@ -1,9 +1,9 @@
 ---
-state: specifying
+state: approved
 feature: phase3-lobby
 branch: main
 base: main
-updated: 2026-12-29
+updated: 2026-12-30
 blockers: []
 ---
 
@@ -11,7 +11,7 @@ blockers: []
 
 ## Decisiones aprobadas
 
-<!-- Pendiente: aprobación de la spec de Phase 3 por Ariel. -->
+- 2026-12-30: Spec aprobada por Ariel; alcance REQ-001..003 aceptado. Autorizada implementación.
 
 ## Próximos pasos
 

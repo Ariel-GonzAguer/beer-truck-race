@@ -31,6 +31,7 @@ export const roomSchema = z.object({
   status: z.enum(["open", "started", "closed"]),
   maxPlayers: z.number().int().min(2).max(8),
   botsFill: z.boolean(),
+  code: z.string().length(6).optional(),
   created: z.string(),
   updated: z.string(),
 });

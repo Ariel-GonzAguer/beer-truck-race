@@ -56,15 +56,15 @@ Producción: frontend https://beercarrace.gatorojolab.com (Netlify, CNAME proxie
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm typecheck` / `lint` / `format:check` / `test` | PASS | 7/7 tests; corrió dentro de `pnpm deploy:netlify` (2026-12-29) |
-| `https://pb-beer-race.gatorojolab.com/api/health` | PASS | 200 `{"code":200}`; servicio active, solo 127.0.0.1:8094 |
-| Reglas PB (cross-user, unique index, fail-closed) | PASS | 9 casos curl verificados en validation.md de Phase 2; datos de prueba borrados |
-| Realtime 2 navegadores | PASS | 267 ms create→render; reconexión offline/online sin duplicados (2 salas PB = 2 en UI) |
-| Auth en producción | PASS | Registro "Prod Tester" + sesión + sala creada en beercarrace.gatorojolab.com; datos de prueba borrados |
-| `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/status.js` | PASS | Phase 2 merged; Phase 3 specifying, 0 BLOCKING |
-| `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/trace.js` | PASS | Matriz Phase 3 sin gaps |
+| Check                                                           | Result | Evidence                                                                                               |
+| --------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| `pnpm typecheck` / `lint` / `format:check` / `test`             | PASS   | 7/7 tests; corrió dentro de `pnpm deploy:netlify` (2026-12-29)                                         |
+| `https://pb-beer-race.gatorojolab.com/api/health`               | PASS   | 200 `{"code":200}`; servicio active, solo 127.0.0.1:8094                                               |
+| Reglas PB (cross-user, unique index, fail-closed)               | PASS   | 9 casos curl verificados en validation.md de Phase 2; datos de prueba borrados                         |
+| Realtime 2 navegadores                                          | PASS   | 267 ms create→render; reconexión offline/online sin duplicados (2 salas PB = 2 en UI)                  |
+| Auth en producción                                              | PASS   | Registro "Prod Tester" + sesión + sala creada en beercarrace.gatorojolab.com; datos de prueba borrados |
+| `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/status.js` | PASS   | Phase 2 merged; Phase 3 specifying, 0 BLOCKING                                                         |
+| `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/trace.js`  | PASS   | Matriz Phase 3 sin gaps                                                                                |
 
 ## Next steps
 

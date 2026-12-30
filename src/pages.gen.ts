@@ -6,11 +6,17 @@ import type { PathsForPages, GetConfigResponse, SearchCodecsForPages } from 'wak
 // prettier-ignore
 import type { getConfig as File_Index_getConfig } from './pages/index';
 // prettier-ignore
+import type { getConfig as File_Lobby_getConfig } from './pages/lobby';
+// prettier-ignore
+import type { getConfig as File_LobbyRoomId_getConfig } from './pages/lobby/room/[id]';
+// prettier-ignore
 import type { getConfig as File_Login_getConfig } from './pages/login';
 
 // prettier-ignore
 type Page =
 | ({ path: '/' } & GetConfigResponse<typeof File_Index_getConfig>)
+| ({ path: '/lobby' } & GetConfigResponse<typeof File_Lobby_getConfig>)
+| ({ path: '/lobby/room/[id]' } & GetConfigResponse<typeof File_LobbyRoomId_getConfig>)
 | ({ path: '/login' } & GetConfigResponse<typeof File_Login_getConfig>);
 
 // prettier-ignore
