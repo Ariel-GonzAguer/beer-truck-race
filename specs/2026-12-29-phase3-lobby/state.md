@@ -1,5 +1,5 @@
 ---
-state: implemented
+state: merged
 feature: phase3-lobby
 branch: main
 base: main

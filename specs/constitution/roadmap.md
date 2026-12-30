@@ -16,9 +16,9 @@
 
 ## Phase 3 — Lobby, matchmaking y salas realtime
 
-- [ ] Lobby con lista de salas abiertas, crear sala, unirse por código y salir.
-- [ ] Matchmaking: sala espera hasta 8 slots, rellena con bots si faltan humanos, y arranca cuando el host lanza.
-- `room_players` sincronizada por realtime: JOIN/LEAVE visibles en < 1 s.
+- [x] Lobby con lista de salas abiertas, crear sala, unirse por código y salir.
+- [ ] Matchmaking: sala espera hasta 8 slots, rellena con bots si faltan humanos, y arranca cuando el host lanza (relleno de bots llega en Phase 5).
+- [x] `room_players` sincronizada por realtime: JOIN/LEAVE visibles en < 1 s.
 
 ## Phase 4 — Carrera core: física, pista y HUD
 

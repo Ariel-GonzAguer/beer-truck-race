@@ -1,4 +1,4 @@
-﻿# Plan
+# Plan
 
 ## TASK-001 (REQ-003) â€” Campo code en rooms
 
@@ -25,4 +25,4 @@
 ## TASK-004 (REQ-002) â€” Tests
 
 - [x] 4.1. Tests unit de generateRoomCode y del store del lobby.
-- [ ] 4.2. VerificaciÃ³n manual dos navegadores: JOIN/LEAVE visible < 1 s, ready toggle reflejado, start cierra la sala del lobby.
+- [x] 4.2. VerificaciÃ³n manual dos navegadores: JOIN/LEAVE visible < 1 s, ready toggle reflejado, start cierra la sala del lobby.
