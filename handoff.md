@@ -6,7 +6,7 @@
 - Author: sdd-dl orchestrator (OpenCode), sesión con Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
 - Git branch / HEAD: main / 4cf47de (pusheado a origin)
-- Status: IN_PROGRESS (Phase 7 al 80%, validación pendiente)
+- Status: IN_PROGRESS (Phase 7 al ~50% con backlog grande de pulido; identidad y mundo base hechos)
 
 ## Original objective
 
@@ -78,12 +78,38 @@ Producción: https://beercarrace.gatorojolab.com (deploy anterior; el de Phase 7
 
 ## Next steps
 
-1. **Cerrar Phase 7** (`specs/2026-12-31-phase7-polish/`):
-   - Verificar en juego (dev): lobby y sala con sesión real, perfil, línea de meta a cuadros visible al girar la cámara, repeat de asfalto denso en los 4 lados del anillo (revisar los strips E/W: `setTextureRepeat(Math.max(w / 8, 1), ...)` deja 1:1 en los lados cortos).
-   - Marcar 4.x del plan, completar `validation.md` (VAL-001..005 con evidencia), pasar state a `merged`, changelog, deploy (`pnpm deploy:netlify`), push.
-2. **Finish review de impeccable** (opcional): `.agents/skills/impeccable/scripts/impeccable detect --json` sobre los targets cambiados + spawn `impeccable-finish-reviewer` con los screenshots de `.impeccable/review/`. Ariel decide si quiere el full pass o cerrar con la evidencia actual.
-3. **DESIGN.md**: documentar el mundo al cierre (documenter de impeccable o a mano) — tokens en styles.css ya son la fuente.
-4. Deuda menor restante: comprimir/resize los sprites .jpg de ~400KB, sin CI.
+1. **Cerrar Phase 7** (`specs/2026-12-31-phase7-polish/`) — Ariel evaluó el estado y pide MUCHO más pulido. Backlog de pulido (inventariado 2026-12-31, orden por impacto):
+
+   **3D (el mayor gap: se ve MVP):**
+   - Partículas de polvo/traza del camión al acelerar y frenar (addParticles con textura del atlas).
+   - Marcas de neumático (addDecal) que dejan los derrapes sobre el asfalto.
+   - Decorado del circuito: grada/valla perimetral con billboards, banderines en las curvas, torres de luz con point lights cálidas, edificio de la cervecería de fondo (extrude), cielo con partículas de luciérnagas/polvo.
+   - Camiones: desgaste del cab (normal map), camión de cada jugador con color propio del perfil, animación de inclinación (roll) en las curvas, rebote de suspensión con el speed.
+   - Bots con sprites/colores distintos entre sí (hoy todos rojos).
+   - Obstáculos: pila de cajas de distintos tamaños (2-3 alturas) en vez de cajas sueltas.
+   - Línea de meta: arco/puerta de meta encima del asfalto (postes + banner a cuadros), no solo el piso a cuadros.
+   - Sonido: motor (loop por speed), derrape, pickup, meta (audio-and-sound skill; necesita unlock por tap en mobile).
+   - Repeat del asfalto en los strips E/W queda 1:1 (ver `setTextureRepeat(Math.max(w/8,1)...)` en race-scene).
+
+   **UI/pantallas:**
+   - Home: quitar el skeleton del demo (GameHud/GameCanvas/RealtimeDemo son placeholders de fase 1; reemplazar por un hero con el mundo 3D de fondo o una captura jugando + CTA grande de "Correr").
+   - Estados vacíos con tiza real (lobby "no hay salas", perfil "sin carreras") y spinners de carga con el mundo (barril girando) en vez de texto plano.
+   - Copy: revisar todo el inglés (es juego de Ariel, decidir idioma; hoy mezcla EN en UI).
+   - Transiciones entre pantallas (view transitions de React 19 o CSS) para que el shell no salte.
+   - Resultados: podio con sprites de power-ups/medallas (nano banana) en vez de lista de texto.
+   - Error 400 del player_names sync (login) silencioso en consola: manejar con catch limpio.
+   - Favicon SVG ya existe pero falta el .ico fallback y el manifest (PWA mínima opcional).
+
+   **Técnico:**
+   - Comprimir/resize los 12 sprites .jpg (400-1200 KB cada uno; objetivo < 150 KB) con sharp o squoosh.
+   - Code-split fino del chunk de Phaser 1.4 MB gzip (dynamic import ya existe; evaluar manualChunks o serving desde CDN).
+   - Debug logs y código muerto (stepPickupsRemote) verificados: ya limpios en race-scene.
+   - Finish review de impeccable (detect + impeccable-finish-reviewer con los screenshots) si Ariel quiere el full pass.
+   - CI (GitHub Actions: pnpm lint/test/build) — post-MVP.
+
+2. Tras cerrar el backlog: completar `validation.md` (VAL-001..005), pasar state a `merged`, changelog, deploy (`pnpm deploy:netlify`), push.
+3. **DESIGN.md** al cierre (documenter de impeccable o a mano).
+4. Favicon SVG ya existe; falta .ico fallback y manifest si se quiere PWA.
 
 ## Risks and blockers
 
