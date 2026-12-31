@@ -10,7 +10,10 @@ interface RaceHud {
   position: number;
   truckX: number;
   truckZ: number;
+  heading: number;
   speed: number;
+  /** Currently running timed power-up (turbo or growth) for HUD countdown. */
+  activeEffect: { id: PowerUpId; remainingMs: number } | null;
 }
 
 interface RaceState {
@@ -44,7 +47,9 @@ export const useRaceStore = create<RaceState>((set) => ({
     position: 1,
     truckX: 0,
     truckZ: 0,
+    heading: 0,
     speed: 0,
+    activeEffect: null,
   },
   finished: false,
   result: null,
@@ -57,7 +62,17 @@ export const useRaceStore = create<RaceState>((set) => ({
   setPowerUp: (id) => set({ powerUp: id }),
   reset: () =>
     set({
-      hud: { lap: 1, checkpointIndex: 0, timeMs: 0, position: 1, truckX: 0, truckZ: 0, speed: 0 },
+      hud: {
+        lap: 1,
+        checkpointIndex: 0,
+        timeMs: 0,
+        position: 1,
+        truckX: 0,
+        truckZ: 0,
+        heading: 0,
+        speed: 0,
+        activeEffect: null,
+      },
       finished: false,
       result: null,
       ranking: [],

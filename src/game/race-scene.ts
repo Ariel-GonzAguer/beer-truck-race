@@ -4,36 +4,61 @@ import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
 import { createBot, stepBot, type BotDriver } from "./bot-driver";
+import { createJumpTrack, stepJumpTrack, type JumpTrack } from "./jump";
 import {
   GROWTH_FACTOR,
+  MALTA_SPEED,
+  MALTA_STUN_MS,
+  MALTA_TTL_MS,
   PICKUP_RADIUS,
   PICKUP_RESPAWN_MS,
+  POWERUP_IDS,
   POWERUPS,
-  SPRAY_DURATION_MS,
-  SQUASH_MS,
-  inSprayCone,
+  PUDDLE_MS,
+  PUDDLE_RADIUS,
+  inPuddle,
   isActive,
   isGrown,
+  makeEffect,
+  maltaHits,
+  maltaStep,
   pickup as pickupPowerUp,
   speedMultiplier,
+  tickEffects,
   type ActiveEffect,
   type PowerUpId,
 } from "./powerups";
 import { takeRaceSession } from "./race-session";
-import { buildBunting, buildCrateStack, buildFinishArch, buildLightTowers } from "./scenery";
-import { createLapTracker, progressLap, type LapState } from "./lap-tracker";
+import { buildBunting, buildCrateStack, buildLightTowers } from "./scenery";
+import {
+  finishGate,
+  createLapTracker,
+  LAPS_TO_FINISH,
+  progressLap,
+  type LapState,
+} from "./lap-tracker";
 import { rankRacers, type RankEntry } from "./race-ranking";
 import { createRemoteTruck, sampleFromState, type RemoteView } from "./remote-truck";
-import { getTrack, type TrackData, type Vec2 } from "./track";
-import { buildTruck, type TruckMesh } from "./truck-builder";
+import {
+  ARCH_POST_SIZE,
+  CP_POST_SIZE,
+  getTrack,
+  PICKUP_SPOTS,
+  POST_GAP_HALF,
+  ROAD_CENTER_X,
+  ROAD_CENTER_Z,
+  ROAD_INSET,
+  ROAD_W,
+  START_LINE_X,
+  START_POST_ZS,
+  type TrackData,
+  type Vec2,
+} from "./track";
+import { buildTruck, fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
 import { stepTruck, type TruckInput, type TruckState } from "./truck-physics";
 
 /** Publish rate for the local truck state (ms). */
 const PUBLISH_MS = 1000 / 12;
-/** How long we wait after everyone finished before showing results (ms). */
-const RESULTS_GRACE_MS = 3000;
-/** Hard timeout for the whole race (ms). */
-const RACE_TIMEOUT_MS = 10 * 60 * 1000;
 /** Bot user ids are synthetic: bot_<slot>. */
 export function botUserId(slot: number): string {
   return `bot_${slot}`;
@@ -90,7 +115,27 @@ export class RaceScene extends Phaser.Scene {
     available: boolean;
   }>;
   private slot: ActiveEffect | null = null;
-  private squashUntil = 0;
+  /** Timed effects active on the local truck (turbo, growth). */
+  private effects: ActiveEffect[] = [];
+  /** Malta bombs in flight (client-local). */
+  private bombs: Array<{
+    mesh: Phaser.GameObjects.Mesh3D;
+    x: number;
+    z: number;
+    vx: number;
+    vz: number;
+    bornAt: number;
+  }> = [];
+  /** Puddles laid on the ground by Agua. */
+  private puddles: Array<{
+    mesh: Phaser.GameObjects.Mesh3D;
+    x: number;
+    z: number;
+    r: number;
+    until: number;
+  }> = [];
+  /** Bot stun windows from malta hits (expiry per bot index). */
+  private botStuns: number[] = [];
   private onUsePowerUp: (() => void) | null = null;
 
   // Online mode.
@@ -99,12 +144,17 @@ export class RaceScene extends Phaser.Scene {
   private botSeed = 1;
   private botCount = 0;
   private bots: BotDriver[] = [];
+  /** Active jump per bot (parallel to bots). */
+  private botJumps: JumpTrack[] = [];
+  /** Jump state of the local truck (climbing ramp or airborne). */
+  private jumpTrack: JumpTrack = createJumpTrack();
   private botMeshes: TruckMesh[] = [];
   private remotes = new Map<string, ReturnType<typeof createRemoteTruck>>();
+  /** Cached race_states record id: created once per race, updated afterwards. */
+  private stateId: string | null = null;
   private remoteMeshes = new Map<string, TruckMesh>();
   private remoteNames = new Map<string, string>();
   private unsubStates: (() => void) | null = null;
-  private raceFinishedAt: number | null = null;
 
   constructor() {
     super("RaceScene");
@@ -115,12 +165,13 @@ export class RaceScene extends Phaser.Scene {
     this.track = getTrack(data.trackId);
     this.raceId = data.raceId ?? null;
     this.botSeed = data.botSeed ?? 1;
-    this.botCount = data.botCount ?? 0;
+    this.botCount = data.botCount ?? (data.raceId ? 0 : 7);
     this.myUserId = data.myUserId ?? pb.authStore.record?.id ?? null;
   }
 
   preload(): void {
-    // World textures (tileable, generated with nano banana).
+    // World textures (tileable, generated with nano banana) + power-up sprites
+    // loaded UP FRONT so billboards never bind the missing texture.
     if (!this.textures.exists("tex-grass"))
       this.load.image("tex-grass", "/sprites/ground-grass.jpg");
     if (!this.textures.exists("tex-oak")) this.load.image("tex-oak", "/sprites/barrel-oak.jpg");
@@ -133,8 +184,10 @@ export class RaceScene extends Phaser.Scene {
     if (!this.textures.exists("tex-finish-dark"))
       this.load.image("tex-finish-dark", "/sprites/finish-dark.jpg");
     if (!this.textures.exists("sky-dusk")) this.load.image("sky-dusk", "/sprites/sky-dusk.jpg");
-    if (!this.textures.exists("hop-sprite"))
-      this.load.image("hop-sprite", "/sprites/powerup-lupulo.jpg");
+    for (const id of ["lupulo", "malta", "agua", "levadura"] as const) {
+      const key = `pu-src-${id}`;
+      if (!this.textures.exists(key)) this.load.image(key, POWERUPS[id].sprite);
+    }
   }
 
   create(): void {
@@ -172,13 +225,11 @@ export class RaceScene extends Phaser.Scene {
     // Race track: an asphalt ring between two rectangular loops, laid as four
     // long asphalt strips (width ROAD_W) inset from the walls, so the driveable
     // ring reads as a real circuit and the inner/outer grass as runoff.
-    const ROAD_W = 10; // asphalt width in world units
-    const inset = 4; // asphalt edge distance from the walls
     const ringOuter = {
-      minX: b.minX + inset,
-      minZ: b.minZ + inset,
-      maxX: b.maxX - inset,
-      maxZ: b.maxZ - inset,
+      minX: b.minX + ROAD_INSET,
+      minZ: b.minZ + ROAD_INSET,
+      maxX: b.maxX - ROAD_INSET,
+      maxZ: b.maxZ - ROAD_INSET,
     };
     const asphalt = (x: number, z: number, w: number, d: number) => {
       this.world
@@ -186,50 +237,37 @@ export class RaceScene extends Phaser.Scene {
         .setTexture("tex-asphalt")
         .setTextureRepeat(Math.max(w / 8, 1), Math.max(d / 8, 1));
     };
-    // North and south straights.
-    asphalt(
-      (ringOuter.minX + ringOuter.maxX) / 2,
-      ringOuter.minZ,
-      ringOuter.maxX - ringOuter.minX,
-      ROAD_W,
-    );
-    asphalt(
-      (ringOuter.minX + ringOuter.maxX) / 2,
-      ringOuter.maxZ,
-      ringOuter.maxX - ringOuter.minX,
-      ROAD_W,
-    );
-    // East and west straights (connecting the corners).
-    asphalt(
-      ringOuter.minX,
-      (ringOuter.minZ + ringOuter.maxZ) / 2,
-      ROAD_W,
-      ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2,
-    );
-    asphalt(
-      ringOuter.maxX,
-      (ringOuter.minZ + ringOuter.maxZ) / 2,
-      ROAD_W,
-      ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2,
-    );
+    // North and south straights (full outer width so corners overlap cleanly).
+    asphalt(0, -ROAD_CENTER_Z, ringOuter.maxX - ringOuter.minX, ROAD_W);
+    asphalt(0, ROAD_CENTER_Z, ringOuter.maxX - ringOuter.minX, ROAD_W);
+    // East and west straights (inner span between the horizontal straights).
+    asphalt(-ROAD_CENTER_X, 0, ROAD_W, ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2);
+    asphalt(ROAD_CENTER_X, 0, ROAD_W, ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2);
 
-    // Start/finish line at the spawn edge: a checkered decal strip across the road.
-    const finishZ = this.track.spawn.z;
-    for (let i = 0; i < 8; i++) {
-      const x = ringOuter.minX + 4 + i * ((ringOuter.maxX - ringOuter.minX - 8) / 7);
+    // Painted edge lines on BOTH borders of every straight so the limits of
+    // the asphalt are unmistakable from the chase camera.
+    const edgeLine = (x: number, z: number, w: number, d: number) => {
       this.world
-        .addQuad(
-          x,
-          0.03,
-          finishZ,
-          (ringOuter.maxX - ringOuter.minX - 8) / 7,
-          2.4,
-          undefined,
-          undefined,
-        )
-        .setTexture(i % 2 === 0 ? "tex-finish-light" : "tex-finish-dark")
+        .addPlane(x, 0.032, z, w, d)
+        .setTint(0xe8dfc8)
+        .setAlpha(0.78)
+        .setTransparent()
         .setLighting(false);
+    };
+    const xEdgeOuter = ROAD_CENTER_X + ROAD_W / 2 - 0.35;
+    const xEdgeInner = ROAD_CENTER_X - ROAD_W / 2 + 0.35;
+    const zEdgeOuter = ROAD_CENTER_Z + ROAD_W / 2 - 0.35;
+    const zEdgeInner = ROAD_CENTER_Z - ROAD_W / 2 + 0.35;
+    for (const sign of [-1, 1]) {
+      edgeLine(0, sign * zEdgeOuter, (ROAD_CENTER_X - ROAD_W / 2) * 2 + 4, 0.28);
+      edgeLine(0, sign * zEdgeInner, (ROAD_CENTER_X - ROAD_W / 2) * 2 - 2, 0.28);
+      edgeLine(sign * xEdgeOuter, 0, 0.28, (ROAD_CENTER_Z - ROAD_W / 2) * 2 - 2);
+      edgeLine(sign * xEdgeInner, 0, 0.28, (ROAD_CENTER_Z - ROAD_W / 2) * 2 + 4);
     }
+
+    // Start/finish painted on the floor + arch, then direction chevrons.
+    this.buildStartFinish();
+    this.buildDirectionChevrons();
 
     // Walls: textured oak planks.
     const wallH = 1.4;
@@ -252,60 +290,47 @@ export class RaceScene extends Phaser.Scene {
       .setTexture("tex-oak")
       .setTextureRepeat(floorD / 3, 0.5);
 
-    // Obstacles: stacked beer crates (decorated).
+    // Obstacles: stacked beer crates contained in their solid AABBs.
     for (const o of this.track.obstacles) {
       buildCrateStack(this.world, o);
     }
 
-    // Checkpoints: glowing keg lathe + halo cone.
-    // Keg lathe geometry (built once, reused by all 3 checkpoints; createLathe
-    // warns and returns the existing geometry when the key is already in use).
-    this.world.createLathe(
-      "keg-geo",
-      [0, 0, 0.5, 0, 0.62, 0.35, 0.62, 0.7, 0.5, 1.05, 0, 1.05],
-      12,
-    );
-    this.track.checkpoints.forEach((cp, i) => {
-      // Keg: lathe barrel with hoops (real beer keg silhouette).
-      const keg = this.world
-        .addMesh(cp.x, 0, cp.z, "keg-geo")
-        .setTexture("tex-oak")
-        .setTint([0xf5a623, 0x7aba6a, 0xd06845][i % 3] ?? 0xf5a623);
-      keg.setCastShadow(true);
-      // Halo ring above (glow marker).
-      const halo = this.world.addCone(cp.x, 3.2, cp.z, 1, 0.5, undefined, undefined, 12);
-      halo.setLighting(false);
-      halo.setTransparent();
-      halo.setAlpha(0.5);
-    });
+    // Solid round barrels (exact radius matches circle collision).
+    for (const bSpot of this.track.barrels) {
+      const h = 1.3;
+      this.world
+        .addCylinder(bSpot.x, h / 2, bSpot.z, bSpot.r, h, "tex-oak", undefined, 16)
+        .setCastShadow(true);
+      for (const hy of [0.28, 1.02]) {
+        this.world
+          .addCylinder(bSpot.x, hy, bSpot.z, bSpot.r + 0.02, 0.08, undefined, undefined, 16)
+          .setTint(0x3a3a40);
+      }
+    }
 
-    // Circuit dressing: finish arch, floodlight towers, wall bunting.
-    buildFinishArch(this.world, this.track);
+    // Checkpoint gantries: painted floor stripe + solid posts + colored beam.
+    this.buildCheckpointGates();
+
+    // Circuit dressing: jump ramps, floodlight towers, wall bunting.
+    this.buildRamps();
     buildLightTowers(this.world, this.track);
     buildBunting(this.world, this.track);
 
-    // Power-up pickups at fixed zones (2 per side of the circuit).
-    const pickupSpots = [
-      { x: -25, z: 0 },
-      { x: 25, z: 0 },
-      { x: 0, z: 20 },
-      { x: 0, z: -20 },
-    ];
-    const powerupIds: PowerUpId[] = ["lupulo", "malta", "agua", "levadura"];
-    // Preload every power-up sprite up front (loader batches them).
-    for (const id of powerupIds) {
-      const key = POWERUPS[id].sprite.replace("/sprites/", "pu-");
-      if (!this.textures.exists(key)) {
-        this.load.image(key, POWERUPS[id].sprite);
-      }
-    }
-    if (!this.load.isLoading()) this.load.start();
-    this.pickups = pickupSpots.map((spot, i) => {
-      const id = powerupIds[i % powerupIds.length]!;
-      const textureKey = POWERUPS[id].sprite.replace("/sprites/", "pu-");
-      const billboard = this.world.addBillboard(spot.x, 1.4, spot.z, textureKey);
-      billboard.setSize(2.2, 2.2);
-      billboard.setCastShadow(true);
+    // Power-up pickups ON the asphalt, clear of checkpoints, ramps and start.
+    this.pickups = PICKUP_SPOTS.map((spot, i) => {
+      const id = POWERUP_IDS[i % POWERUP_IDS.length]!;
+      const accent = POWERUP_ACCENTS[id];
+      const badgeKey = makePowerUpBadgeTexture(this, id, accent);
+      // Floor glow pad marking the spawn tile of the power-up on the asphalt.
+      this.world
+        .addCylinder(spot.x, 0.045, spot.z, 1.55, 0.04, undefined, undefined, 28)
+        .setTint(accent)
+        .setTransparent()
+        .setAlpha(0.35)
+        .setLighting(false);
+      // Origin of a billboard is bottom-center: y=0.35 floats it over the pad.
+      const billboard = this.world.addBillboard(spot.x, 0.35, spot.z, badgeKey);
+      billboard.setSize(2.5, 2.5).setLighting(false).setTransparent().setGlow(0.35);
       return { id, spot, billboard, respawnAt: 0, available: true };
     });
 
@@ -324,7 +349,7 @@ export class RaceScene extends Phaser.Scene {
     };
 
     // Deterministic bots fill the grid.
-    const slots = this.online ? this.botCount : this.track.botSpawns.length;
+    const slots = Math.min(this.track.botSpawns.length, this.botCount);
     for (let slot = 0; slot < slots; slot++) {
       const spawn = this.track.botSpawns[slot % this.track.botSpawns.length]!;
       const bot = createBot({
@@ -333,6 +358,7 @@ export class RaceScene extends Phaser.Scene {
         spawn: { x: spawn.x, z: spawn.z, heading: spawn.heading },
       });
       this.bots.push(bot);
+      this.botJumps.push(createJumpTrack());
       const mesh = buildTruck(this.world, spawn.x, spawn.z, spawn.heading, 0x9a3a3a);
       this.botMeshes.push(mesh);
       this.remoteNames.set(botUserId(slot), `Bot ${slot + 1}`);
@@ -340,8 +366,20 @@ export class RaceScene extends Phaser.Scene {
 
     this.world.addLight(0, 20, 0, 120, 0xffd9a0, 0.9);
 
+    // Soft radial dust texture (not an opaque JPG square).
+    if (!this.textures.exists("tex-dust")) {
+      const canvas = this.textures.createCanvas("tex-dust", 64, 64)!;
+      const ctx = canvas.getContext();
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, "rgba(255,255,255,0.85)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+      canvas.refresh();
+    }
+
     // Dust trail behind the player truck (GPU particles, one draw call).
-    this.dust = this.world.addParticles(0, 0.2, 0, "hop-sprite", {
+    this.dust = this.world.addParticles(0, 0.2, 0, "tex-dust", {
       frame: undefined,
       lifespan: { min: 500, max: 900 },
       frequency: 45,
@@ -383,20 +421,43 @@ export class RaceScene extends Phaser.Scene {
     this.raceStart = this.time.now;
     this.lapStart = this.time.now;
 
+    if (import.meta.env.DEV) {
+      (window as unknown as { __raceScene?: RaceScene }).__raceScene = this;
+    }
+
     // Subscribe to remote humans' states in online mode.
     if (this.online && this.raceId) {
       void this.subscribeStates();
     }
 
+    // Keep the World3D render target matched to the full-window canvas.
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStates?.();
       this.unsubStates = null;
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
       if (this.onUsePowerUp) window.removeEventListener("btr-use-powerup", this.onUsePowerUp);
+      if (import.meta.env.DEV) {
+        delete (window as unknown as { __raceScene?: RaceScene }).__raceScene;
+      }
     });
   }
 
   private get online(): boolean {
     return this.raceId !== null;
+  }
+
+  /**
+   * Resizes the World3D offscreen target and recenters it after a window resize.
+   *
+   * @example
+   * scene.scale.on('resize', scene.handleScaleResize, scene);
+   */
+  private handleScaleResize(gameSize: Phaser.Structs.Size): void {
+    if (!this.world) return;
+    this.world.resize(gameSize.width, gameSize.height);
+    this.world.setPosition(gameSize.width / 2, gameSize.height / 2);
   }
 
   /** Subscribes to race_states for this race and spawns remote meshes. */
@@ -456,19 +517,27 @@ export class RaceScene extends Phaser.Scene {
     const seconds = delta / 1000;
     const now = time - this.raceStart;
 
-    // Expire the power-up slot.
+    // Expire the power-up slot (clear HUD icon too).
     if (this.slot && !isActive(this.slot, now)) {
       this.slot = null;
+      useRaceStore.getState().setPowerUp(null);
     }
 
+    this.effects = tickEffects(this.effects, now);
+    const slip = this.stepPuddles(now);
+    this.stepBombs(seconds);
+
     const input = this.readInput();
+    const prev: Vec2 = { x: this.state.x, z: this.state.z };
     const next = stepTruck(this.state, input, this.track, seconds, {
-      maxSpeedMultiplier: speedMultiplier(this.slot, now),
+      maxSpeedMultiplier: speedMultiplier(this.effects, now),
+      slip,
+      airborne: this.jumpTrack.air !== null,
     });
     this.state = next;
 
     // Sync the local mesh (+ growth scale from Levadura).
-    const scale = isGrown(this.slot, now) ? GROWTH_FACTOR : 1;
+    const scale = isGrown(this.effects, now) ? GROWTH_FACTOR : 1;
     this.truck.container.x = next.x;
     this.truck.container.z = next.z;
     this.truck.container.rotationY = next.heading;
@@ -477,27 +546,30 @@ export class RaceScene extends Phaser.Scene {
     for (const wheel of this.truck.wheels) {
       wheel.rotationX -= roll;
     }
+    const jRes = stepJumpTrack(this.jumpTrack, this.track.ramps, next.x, next.z, next.speed, now);
+    this.jumpTrack = jRes.track;
+    this.truck.container.y = jRes.y;
 
     // Pickups: proximity + respawn.
     this.stepPickups(next.x, next.z, now);
 
-    // Chase camera: lerp behind the truck, clamped height.
+    // Chase camera: lerp behind the truck, look ahead down the road, follow jump height.
     const cam = this.world.camera;
     const heading = next.heading;
-    const camDist = 9;
-    const camHeight = 4.5;
+    const camDist = 10;
+    const camHeight = 5.2;
     const sin = Math.sin(heading);
     const cos = Math.cos(heading);
     const targetX = next.x + sin * camDist;
     const targetZ = next.z + cos * camDist;
-    const targetY = Math.max(camHeight, 3);
+    const targetY = Math.max(camHeight, 3) + this.truck.container.y * 0.6;
     const lerp = 1 - Math.pow(0.001, seconds);
     cam.setPosition(
       cam.x + (targetX - cam.x) * lerp,
       cam.y + (targetY - cam.y) * lerp,
       cam.z + (targetZ - cam.z) * lerp,
     );
-    cam.lookAt(next.x, 1, next.z);
+    cam.lookAt(next.x - sin * 5, 1 + this.truck.container.y * 0.5, next.z - cos * 5);
 
     // Bots step deterministically (always, both offline and online).
     this.stepBots(time, seconds);
@@ -505,9 +577,9 @@ export class RaceScene extends Phaser.Scene {
     // Remote humans interpolation.
     this.stepRemotes();
 
-    // Laps.
+    // Laps: the lap completes when the start/finish gate is crossed forward.
     const point: Vec2 = { x: next.x, z: next.z };
-    const res = progressLap(this.lapTracker, point, this.track.checkpoints);
+    const res = progressLap(this.lapTracker, prev, point, this.track);
     if (res.lapCompleted) {
       const lapMs = time - this.lapStart;
       if (this.bestLapMs === null || lapMs < this.bestLapMs) this.bestLapMs = lapMs;
@@ -516,22 +588,19 @@ export class RaceScene extends Phaser.Scene {
     this.lapTracker = res.tracker;
 
     const iFinished = this.lapTracker.finished;
-    if (iFinished && this.raceFinishedAt === null) {
-      this.raceFinishedAt = time;
+    if (iFinished) {
+      // Crossing the finish line after the final lap stops the race AT ONCE.
+      this.state.speed = 0;
+      this.truck.container.x = next.x;
+      this.truck.container.z = next.z;
+      this.truck.container.y = 0;
+      const finalRank = this.buildRank(time);
+      this.finishRace(time, finalRank);
+      return;
     }
 
-    // Ranking over humans + bots.
+    // Live ranking over humans + bots for publishing and the HUD.
     const rank = this.buildRank(time);
-
-    // Results grace: after the local player finished, wait for the rest (or timeout).
-    if (this.raceFinishedAt !== null && time - this.raceFinishedAt > RESULTS_GRACE_MS) {
-      this.finishRace(time, rank);
-      return;
-    }
-    if (time - this.raceStart > RACE_TIMEOUT_MS) {
-      this.finishRace(time, rank);
-      return;
-    }
 
     // Publish my state at ~12 Hz (online mode, before finishing).
     if (this.online && !iFinished) {
@@ -547,6 +616,10 @@ export class RaceScene extends Phaser.Scene {
     if (this.hudAccum >= 100) {
       this.hudAccum = 0;
       const myEntry = rank.entries.find((e) => e.id === this.myUserId);
+      const activeFx =
+        this.effects.find((e) => e.id === "lupulo") ??
+        this.effects.find((e) => e.id === "levadura") ??
+        null;
       useRaceStore.getState().setHud({
         lap: this.lapTracker.lap,
         checkpointIndex: this.lapTracker.checkpointIndex,
@@ -554,7 +627,14 @@ export class RaceScene extends Phaser.Scene {
         position: myEntry ? (rank.positions.get(this.myUserId ?? "") ?? 1) : 1,
         truckX: next.x,
         truckZ: next.z,
+        heading: next.heading,
         speed: Math.round(Math.abs(next.speed) * 10),
+        activeEffect: activeFx
+          ? {
+              id: activeFx.id,
+              remainingMs: Math.max(0, Math.round(activeFx.expiresAt - now)),
+            }
+          : null,
       });
       useRaceStore.getState().setRanking(rank.views);
     }
@@ -563,35 +643,40 @@ export class RaceScene extends Phaser.Scene {
     useGameStore.getState().setSpeed(Math.round(Math.abs(next.speed) * 10));
   }
 
+  /** Steps bots deterministically (skips bots stunned by a malta hit). */
   private stepBots(time: number, seconds: number): void {
     const elapsedMs = time - this.raceStart;
-    const now = time - this.raceStart;
-    const grown = isGrown(this.slot, now);
-    const reach = 2.5 * GROWTH_FACTOR;
     for (let i = 0; i < this.bots.length; i++) {
       const bot = this.bots[i];
       if (!bot) continue;
-      const res = stepBot(bot, this.track, seconds, elapsedMs);
-      this.bots[i] = res.driver;
       const mesh = this.botMeshes[i];
-      if (mesh) {
-        if (grown && !res.driver.finished) {
-          const d = Math.hypot(
-            res.driver.state.x - this.state.x,
-            res.driver.state.z - this.state.z,
-          );
-          if (d <= reach) {
-            // Squashed: blue tint until the squash window ends.
-            mesh.container.setTint(0x7ad0ff);
-            const until = this.squashUntil;
-            void this.time.delayedCall(Math.max(SQUASH_MS, until - now) || SQUASH_MS, () =>
-              mesh.container.setTint(0xffffff),
-            );
-          }
+      const stunnedUntil = this.botStuns[i] ?? 0;
+      if (stunnedUntil > elapsedMs) {
+        if (mesh) {
+          tintTruck(mesh, 0xc78318);
+          mesh.container.rotationY += seconds * 8;
         }
+        continue;
+      }
+
+      const jt = this.botJumps[i] ?? createJumpTrack();
+      const res = stepBot(bot, this.track, seconds, elapsedMs, jt.air !== null);
+      this.bots[i] = res.driver;
+      if (mesh) {
+        tintTruck(mesh, null);
         mesh.container.x = res.driver.state.x;
         mesh.container.z = res.driver.state.z;
         mesh.container.rotationY = res.driver.state.heading;
+        const jr = stepJumpTrack(
+          jt,
+          this.track.ramps,
+          res.driver.state.x,
+          res.driver.state.z,
+          res.driver.state.speed,
+          elapsedMs,
+        );
+        this.botJumps[i] = jr.track;
+        mesh.container.y = jr.y;
         const roll = (res.driver.state.speed * seconds) / 0.35;
         for (const wheel of mesh.wheels) {
           wheel.rotationX -= roll;
@@ -619,7 +704,7 @@ export class RaceScene extends Phaser.Scene {
     mesh.container.z = view.z;
     mesh.container.rotationY = view.heading;
     // Disconnected: fade the truck out.
-    mesh.container.setAlpha?.(view.disconnected ? 0.35 : 1);
+    fadeTruck(mesh, view.disconnected ? 0.35 : 1);
     void view.finished;
   }
 
@@ -630,8 +715,11 @@ export class RaceScene extends Phaser.Scene {
     views: RaceRankView[];
   } {
     const entries: RankEntry[] = [];
+    const gate = finishGate(this.track);
+    const gatePoint: Vec2 = { x: gate.x, z: this.track.spawn.z };
     const nextCp = (idx: number): Vec2 | null =>
-      this.track.checkpoints[idx] ?? this.track.checkpoints[0] ?? null;
+      this.track.checkpoints[idx] ??
+      (idx >= this.track.checkpoints.length ? gatePoint : (this.track.checkpoints[0] ?? null));
 
     entries.push({
       id: this.myUserId ?? "me",
@@ -695,7 +783,276 @@ export class RaceScene extends Phaser.Scene {
     return { entries, positions, views };
   }
 
-  /** Publishes the local truck state to race_states (upsert by composite id). */
+  /**
+   * Builds the start/finish landmark aligned 1:1 with the logical gate:
+   * a FLAT checkered strip on the asphalt (addPlane, width ROAD_W), META
+   * road paint facing the approaching driver (+x), two solid posts at
+   * START_POST_ZS (exactly matching track.solids) and a horizontal banner.
+   *
+   * @example
+   * this.buildStartFinish();
+   */
+  private buildStartFinish(): void {
+    const startX = START_LINE_X;
+    const zRoad = this.track.spawn.z;
+
+    // 1) Flat checkered strip painted on the ground across the whole road.
+    if (!this.textures.exists("tex-meta-checker")) {
+      const canvas = this.textures.createCanvas("tex-meta-checker", 64, 384)!;
+      const ctx = canvas.getContext();
+      for (let row = 0; row < 16; row++) {
+        for (let col = 0; col < 2; col++) {
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#f5f1e8" : "#12100d";
+          ctx.fillRect(col * 32, row * 24, 32, 24);
+        }
+      }
+      canvas.refresh();
+    }
+    this.world.addPlane(startX, 0.042, zRoad, 1.9, ROAD_W, "tex-meta-checker").setLighting(false);
+
+    // 2) META painted on the asphalt before the strip. On addPlane, canvas top
+    // (-y) maps to -z and canvas right (+x) maps to +x; rotating by -PI/2 makes
+    // canvas top point along +x (direction of travel) and canvas right along
+    // +z (screen-right for the chase camera behind the truck).
+    if (!this.textures.exists("tex-meta-road")) {
+      const canvas = this.textures.createCanvas("tex-meta-road", 512, 160)!;
+      const ctx = canvas.getContext();
+      ctx.clearRect(0, 0, 512, 160);
+      ctx.font = "900 118px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = "rgba(18, 16, 13, 0.85)";
+      ctx.strokeText("META", 256, 84);
+      ctx.fillStyle = "#f5f1e8";
+      ctx.fillText("META", 256, 84);
+      canvas.refresh();
+    }
+    const metaPaint = this.world.addPlane(startX - 2.5, 0.046, zRoad, 9.5, 2.6, "tex-meta-road");
+    metaPaint.rotationY = -Math.PI / 2;
+    metaPaint.setTransparent().setLighting(false);
+
+    // 3) Solid arch posts (1:1 with track.solids[0..1]) + glowing amber caps.
+    const postH = 5.4;
+    for (const zPost of START_POST_ZS) {
+      this.world
+        .addBox(startX, postH / 2, zPost, ARCH_POST_SIZE, postH, ARCH_POST_SIZE)
+        .setTexture("tex-oak")
+        .setTint(0xc8b294)
+        .setCastShadow(true);
+      this.world
+        .addBox(startX, postH + 0.2, zPost, ARCH_POST_SIZE + 0.16, 0.4, ARCH_POST_SIZE + 0.16)
+        .setTint(0xf5a623)
+        .setLighting(false)
+        .setGlow(0.7);
+      this.world.addLight(startX, postH + 0.6, zPost, 14, 0xffb84d, 1.1);
+    }
+
+    // 4) Horizontal checkered banner box with META on both faces (reads
+    // left-to-right for drivers approaching from either direction).
+    if (!this.textures.exists("tex-meta-banner")) {
+      const canvas = this.textures.createCanvas("tex-meta-banner", 512, 96)!;
+      const ctx = canvas.getContext();
+      ctx.fillStyle = "#1b1610";
+      ctx.fillRect(0, 0, 512, 96);
+      for (let i = 0; i < 32; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "#f5f1e8" : "#12100d";
+        ctx.fillRect(i * 16, 0, 16, 12);
+        ctx.fillStyle = i % 2 === 1 ? "#f5f1e8" : "#12100d";
+        ctx.fillRect(i * 16, 84, 16, 12);
+      }
+      ctx.font = "900 52px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#f5a623";
+      ctx.fillText("META", 256, 50);
+      canvas.refresh();
+    }
+    this.world
+      .addBox(startX, postH - 0.65, zRoad, 0.36, 1.3, POST_GAP_HALF * 2 + ARCH_POST_SIZE)
+      .setTexture("tex-meta-banner")
+      .setLighting(false)
+      .setCastShadow(true);
+  }
+
+  /**
+   * Floor chevrons on each straight pointing along its driving direction, plus
+   * approach chevrons before every jump ramp. All flat addPlane decals.
+   */
+  private buildDirectionChevrons(): void {
+    if (!this.textures.exists("tex-chev-floor")) {
+      const canvas = this.textures.createCanvas("tex-chev-floor", 256, 256)!;
+      const ctx = canvas.getContext();
+      ctx.clearRect(0, 0, 256, 256);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const yOff of [0, 64]) {
+        ctx.beginPath();
+        ctx.moveTo(52, 142 + yOff);
+        ctx.lineTo(128, 74 + yOff);
+        ctx.lineTo(204, 142 + yOff);
+        ctx.strokeStyle = "rgba(18,16,13,0.8)";
+        ctx.lineWidth = 34;
+        ctx.stroke();
+        ctx.strokeStyle = "#f5f1e8";
+        ctx.lineWidth = 20;
+        ctx.stroke();
+      }
+      canvas.refresh();
+    }
+    const addChevron = (x: number, z: number, heading: number, size = 3.2) => {
+      const m = this.world.addPlane(x, 0.052, z, size, size, "tex-chev-floor");
+      m.rotationY = heading;
+      m.setTransparent().setLighting(false).setAlpha(0.85);
+    };
+    // Straight driving headings: south +x (-PI/2), east +z (PI), north -x (PI/2), west -z (0).
+    addChevron(-32, -ROAD_CENTER_Z, -Math.PI / 2);
+    addChevron(ROAD_CENTER_X, -25, Math.PI);
+    addChevron(34, ROAD_CENTER_Z, Math.PI / 2);
+    addChevron(-ROAD_CENTER_X, -11, 0);
+    // Pre-ramp launch arrows on the asphalt right before each ramp.
+    for (const r of this.track.ramps) {
+      const vec =
+        r.dir === "e"
+          ? { dx: 1, dz: 0, h: -Math.PI / 2 }
+          : r.dir === "w"
+            ? { dx: -1, dz: 0, h: Math.PI / 2 }
+            : r.dir === "s"
+              ? { dx: 0, dz: 1, h: Math.PI }
+              : { dx: 0, dz: -1, h: 0 };
+      addChevron(r.x - vec.dx * (r.halfLen + 6.5), r.z - vec.dz * (r.halfLen + 6.5), vec.h, 3.6);
+    }
+  }
+
+  /**
+   * Draws the three checkpoint gantries: a colored floor stripe across the
+   * asphalt, two solid posts (matching track.solids) and an overhead beam with
+   * a colored CP number label. Nothing solid stands inside the driving lane.
+   */
+  private buildCheckpointGates(): void {
+    const postH = 4.4;
+    for (const gate of this.track.checkpointGates) {
+      // Painted floor stripe across the asphalt.
+      const acrossX = gate.span === "x";
+      this.world
+        .addPlane(
+          gate.center.x,
+          0.036,
+          gate.center.z,
+          acrossX ? ROAD_W : 1.2,
+          acrossX ? 1.2 : ROAD_W,
+        )
+        .setTint(gate.color)
+        .setAlpha(0.85)
+        .setTransparent()
+        .setLighting(false);
+
+      // Solid posts (exact AABB match with track.solids).
+      for (const p of gate.posts) {
+        this.world
+          .addBox(p.x, postH / 2, p.z, CP_POST_SIZE, postH, CP_POST_SIZE)
+          .setTexture("tex-oak")
+          .setTint(0xd8c4a0)
+          .setCastShadow(true);
+        this.world
+          .addBox(p.x, postH + 0.14, p.z, CP_POST_SIZE + 0.1, 0.28, CP_POST_SIZE + 0.1)
+          .setTint(gate.color)
+          .setLighting(false)
+          .setGlow(0.5);
+      }
+
+      // Overhead beam along the gate's span axis.
+      this.world
+        .addBox(
+          gate.center.x,
+          postH - 0.1,
+          gate.center.z,
+          acrossX ? POST_GAP_HALF * 2 + CP_POST_SIZE : 0.32,
+          0.3,
+          acrossX ? 0.32 : POST_GAP_HALF * 2 + CP_POST_SIZE,
+        )
+        .setTint(gate.color)
+        .setLighting(false)
+        .setGlow(0.25);
+
+      // Floating CP number label above the beam.
+      const labelKey = `tex-cp-label-${gate.cp}`;
+      if (!this.textures.exists(labelKey)) {
+        const canvas = this.textures.createCanvas(labelKey, 256, 80)!;
+        const ctx = canvas.getContext();
+        ctx.clearRect(0, 0, 256, 80);
+        ctx.fillStyle = "rgba(18,16,13,0.78)";
+        ctx.beginPath();
+        ctx.roundRect(24, 8, 208, 64, 16);
+        ctx.fill();
+        ctx.font = "900 42px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = `#${gate.color.toString(16).padStart(6, "0")}`;
+        ctx.fillText(`CP ${gate.cp + 1}`, 128, 42);
+        canvas.refresh();
+      }
+      const label = this.world.addBillboard(gate.center.x, postH + 0.35, gate.center.z, labelKey);
+      label.setSize(3.2, 1).setLighting(false).setTransparent();
+      this.world.addLight(gate.center.x, postH, gate.center.z, 12, gate.color, 0.45);
+    }
+  }
+
+  /**
+   * Builds jump ramps whose rendered top surface matches rampSurfaceHeight()
+   * exactly (entry lip at y=0, crest lip at y=ramp.height), with hazard stripes.
+   */
+  private buildRamps(): void {
+    if (!this.textures.exists("tex-ramp-hazard")) {
+      const canvas = this.textures.createCanvas("tex-ramp-hazard", 256, 128)!;
+      const ctx = canvas.getContext();
+      ctx.fillStyle = "#2a2116";
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = "#f5a623";
+      for (let x = -128; x < 384; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 24, 0);
+        ctx.lineTo(x + 24 - 48, 128);
+        ctx.lineTo(x - 48, 128);
+        ctx.closePath();
+        ctx.fill();
+      }
+      canvas.refresh();
+    }
+    const T = 0.34; // slab thickness
+    for (const ramp of this.track.ramps) {
+      const theta = Math.atan2(ramp.height, 2 * ramp.halfLen);
+      const L = Math.hypot(2 * ramp.halfLen, ramp.height);
+      const wid = ramp.halfWid * 2;
+      const dir =
+        ramp.dir === "e"
+          ? { dx: 1, dz: 0 }
+          : ramp.dir === "w"
+            ? { dx: -1, dz: 0 }
+            : ramp.dir === "s"
+              ? { dx: 0, dz: 1 }
+              : { dx: 0, dz: -1 };
+      // Box center = top-surface midpoint minus normal * (T/2).
+      const nx = -Math.sin(theta) * dir.dx;
+      const ny = Math.cos(theta);
+      const nz = -Math.sin(theta) * dir.dz;
+      const cx = ramp.x - nx * (T / 2);
+      const cy = ramp.height / 2 - ny * (T / 2);
+      const cz = ramp.z - nz * (T / 2);
+      const alongX = ramp.dir === "e" || ramp.dir === "w";
+      const slab = this.world
+        .addBox(cx, cy, cz, alongX ? L : wid, T, alongX ? wid : L)
+        .setTexture("tex-ramp-hazard")
+        .setCastShadow(true);
+      if (ramp.dir === "e") slab.rotationZ = theta;
+      else if (ramp.dir === "w") slab.rotationZ = -theta;
+      else if (ramp.dir === "s") slab.rotationX = -theta;
+      else slab.rotationX = theta;
+    }
+  }
+
+  /** Publishes the local truck state to race_states (create once, then update by cached id). */
   private async publishState(
     next: TruckState,
     rank: {
@@ -716,12 +1073,18 @@ export class RaceScene extends Phaser.Scene {
       finished: this.lapTracker.finished,
     };
     try {
-      await pb.collection("race_states").create(payload);
+      if (this.stateId) {
+        await pb.collection("race_states").update(this.stateId, payload);
+        return;
+      }
+      const created = await pb.collection("race_states").create(payload);
+      this.stateId = created.id;
     } catch {
       try {
         const existing = await pb
           .collection("race_states")
           .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
+        this.stateId = existing.id;
         await pb.collection("race_states").update(existing.id, payload);
       } catch {
         // dropped frame; the next publish succeeds
@@ -738,12 +1101,13 @@ export class RaceScene extends Phaser.Scene {
       views: RaceRankView[];
     },
   ): void {
+    if (this.finished) return;
     this.finished = true;
     const myTime = time - this.raceStart;
     const result: RaceResult = {
       timeMs: myTime,
       bestLapMs: this.bestLapMs,
-      laps: 3,
+      laps: LAPS_TO_FINISH,
     };
     useRaceStore.getState().setResult(result);
     useRaceStore.getState().setRanking(rank.views);
@@ -777,11 +1141,18 @@ export class RaceScene extends Phaser.Scene {
       // unique (race,user) may already exist from a previous finish; fine.
     }
     try {
-      const stateId = `${this.raceId}_${userId}`;
-      await pb.collection("race_states").update(stateId, {
+      let id = this.stateId;
+      if (!id) {
+        const row = await pb
+          .collection("race_states")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${userId}'`);
+        id = row.id;
+        this.stateId = id;
+      }
+      await pb.collection("race_states").update(id, {
         finished: true,
         position,
-        lap: 3,
+        lap: LAPS_TO_FINISH,
       });
     } catch {
       // best effort
@@ -926,54 +1297,200 @@ export class RaceScene extends Phaser.Scene {
 
   /** Uses the current power-up (Space key or HUD button). */
   usePowerUp(): void {
+    if (this.finished) return;
     const now = this.time.now - this.raceStart;
     if (!this.slot || !isActive(this.slot, now)) return;
     const id = this.slot.id;
 
-    if (id === "agua") {
-      // Frontal spray: slow down rivals (remotes + bots) inside the cone.
-      const hits: Array<{ mesh: TruckMesh }> = [];
-      for (const [userId, remote] of this.remotes) {
-        const view = remote.sample();
-        if (!view) continue;
-        const mesh = this.remoteMeshes.get(userId);
-        if (!mesh) continue;
-        if (
-          inSprayCone(
-            { x: view.x, z: view.z },
-            { x: this.state.x, z: this.state.z },
-            this.state.heading,
-          )
-        ) {
-          hits.push({ mesh });
-        }
-      }
-      for (let i = 0; i < this.bots.length; i++) {
-        const bot = this.bots[i];
-        const mesh = this.botMeshes[i];
-        if (!bot || !mesh) continue;
-        if (
-          inSprayCone(
-            { x: bot.state.x, z: bot.state.z },
-            { x: this.state.x, z: this.state.z },
-            this.state.heading,
-          )
-        ) {
-          hits.push({ mesh });
-        }
-      }
-      for (const hit of hits) {
-        hit.mesh.container.setTint(0x7ad0ff);
-        void this.time.delayedCall(SPRAY_DURATION_MS, () => hit.mesh.container.setTint(0xffffff));
-      }
-    }
+    // Timed effects (turbo, growth) stay active; instant ones apply now.
+    const effect = makeEffect(id, now);
+    if (effect) this.effects.push(effect);
+    if (id === "malta") this.spawnMalta();
+    if (id === "agua") this.spawnPuddle();
 
-    // Consume the slot (agua is instant; timed ones keep running).
-    if (id === "agua") {
-      this.slot = null;
-      useRaceStore.getState().setPowerUp(null);
+    this.slot = null;
+    useRaceStore.getState().setPowerUp(null);
+  }
+
+  /** Launches a malta bomb straight ahead from the truck. */
+  private spawnMalta(): void {
+    const s = Math.sin(this.state.heading);
+    const c = Math.cos(this.state.heading);
+    const mesh = this.world
+      .addSphere(this.state.x - s * 2.5, 1, this.state.z - c * 2.5, 0.55)
+      .setTint(0xc78318)
+      .setGlow(0.5)
+      .setLighting(false);
+    this.bombs.push({
+      mesh,
+      x: this.state.x - s * 2.5,
+      z: this.state.z - c * 2.5,
+      vx: -s * MALTA_SPEED,
+      vz: -c * MALTA_SPEED,
+      bornAt: this.time.now - this.raceStart,
+    });
+  }
+
+  /** Lays a slippery puddle 5 units behind the truck. */
+  private spawnPuddle(): void {
+    const s = Math.sin(this.state.heading);
+    const c = Math.cos(this.state.heading);
+    const x = this.state.x + s * 5;
+    const z = this.state.z + c * 5;
+    if (!this.textures.exists("tex-puddle")) {
+      const canvas = this.textures.createCanvas("tex-puddle", 128, 128)!;
+      const ctx = canvas.getContext();
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.fillStyle = "rgba(122, 208, 255, 0.5)";
+      for (const [ox, oy, r] of [
+        [64, 64, 40],
+        [42, 54, 26],
+        [86, 74, 22],
+        [58, 88, 16],
+      ] as Array<[number, number, number]>) {
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      canvas.refresh();
+    }
+    const mesh = this.world
+      .addPlane(x, 0.06, z, PUDDLE_RADIUS * 2, PUDDLE_RADIUS * 2)
+      .setTexture("tex-puddle")
+      .setTransparent()
+      .setAlpha(0.85)
+      .setLighting(false);
+    this.puddles.push({
+      mesh,
+      x,
+      z,
+      r: PUDDLE_RADIUS,
+      until: this.time.now - this.raceStart + PUDDLE_MS,
+    });
+  }
+
+  /** Steps bombs in flight; stuns the first rival each bomb hits. */
+  private stepBombs(dt: number): void {
+    const now = this.time.now - this.raceStart;
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const bomb = this.bombs[i]!;
+      const pos = maltaStep(bomb, dt);
+      bomb.x = pos.x;
+      bomb.z = pos.z;
+      bomb.mesh.x = bomb.x;
+      bomb.mesh.z = bomb.z;
+
+      let hit = false;
+      for (let bi = 0; bi < this.bots.length; bi++) {
+        const bot = this.bots[bi];
+        if (!bot || bot.finished) continue;
+        if (maltaHits(bomb, { x: bot.state.x, z: bot.state.z })) {
+          this.botStuns[bi] = now + MALTA_STUN_MS;
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const [userId, remote] of this.remotes) {
+          const view = remote.sample(Date.now());
+          if (!view) continue;
+          const mesh = this.remoteMeshes.get(userId);
+          if (!mesh) continue;
+          if (maltaHits(bomb, { x: view.x, z: view.z })) {
+            tintTruck(mesh, 0xc78318);
+            void this.time.delayedCall(900, () => tintTruck(mesh, null));
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit || now - bomb.bornAt > MALTA_TTL_MS) {
+        bomb.mesh.destroy();
+        this.bombs.splice(i, 1);
+      }
     }
   }
+
+  /** Returns the slip flag for the local truck and prunes old puddles. */
+  private stepPuddles(now: number): boolean {
+    for (let i = this.puddles.length - 1; i >= 0; i--) {
+      if (this.puddles[i]!.until <= now) {
+        this.puddles[i]!.mesh.destroy();
+        this.puddles.splice(i, 1);
+      }
+    }
+    return inPuddle(this.puddles, this.state.x, this.state.z, now);
+  }
+}
+
+/** Accent color per power-up for rings, floor pads and HUD badges. */
+export const POWERUP_ACCENTS: Record<PowerUpId, number> = {
+  lupulo: 0x7aba6a,
+  malta: 0xf5a623,
+  agua: 0x56b8e8,
+  levadura: 0xd06845,
+};
+
+/**
+ * Builds (once per scene) a circular badge texture from a power-up image:
+ * transparent corners, colored outer ring, dark inner ring. Because the
+ * source JPGs are opaque squares with dark backgrounds, raw billboards look
+ * like black squares; clipping them to a ringed coin makes them readable.
+ * Falls back to drawing a colored emblem if the source image is missing.
+ *
+ * @example
+ * const key = makePowerUpBadgeTexture(scene, "lupulo", 0x7aba6a);
+ */
+function makePowerUpBadgeTexture(scene: Phaser.Scene, id: PowerUpId, accent: number): string {
+  const key = `pu-badge-${id}`;
+  if (scene.textures.exists(key)) return key;
+  const canvas = scene.textures.createCanvas(key, 256, 256)!;
+  const ctx = canvas.getContext();
+  ctx.clearRect(0, 0, 256, 256);
+  const accentCss = `#${accent.toString(16).padStart(6, "0")}`;
+
+  // Outer ring fill (dark disc behind the photo).
+  ctx.fillStyle = "#16120d";
+  ctx.beginPath();
+  ctx.arc(128, 128, 124, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Clipped photo (or fallback emblem).
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(128, 128, 104, 0, Math.PI * 2);
+  ctx.clip();
+  const srcKey = `pu-src-${id}`;
+  const img = scene.textures.exists(srcKey)
+    ? (scene.textures.get(srcKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement)
+    : null;
+  if (img && (img as HTMLImageElement).width > 0) {
+    ctx.drawImage(img, 24, 24, 208, 208);
+  } else {
+    ctx.fillStyle = accentCss;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  ctx.restore();
+
+  // Inner dark ring + bold accent ring + outer highlight ring.
+  ctx.strokeStyle = "#12100d";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(128, 128, 108, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = accentCss;
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.arc(128, 128, 116, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#f5f1e8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(128, 128, 124, 0, Math.PI * 2);
+  ctx.stroke();
+
+  canvas.refresh();
+  return key;
 }
 
 /** First human by rank: the one who persists bot results. */
@@ -992,12 +1509,12 @@ export function createRaceGame(parent: HTMLElement): Phaser.Game {
   return new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    width: 800,
-    height: 600,
+    width: "100%",
+    height: "100%",
     backgroundColor: "#1f1a12",
     scale: {
-      mode: Phaser.Scale.FIT,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      mode: Phaser.Scale.RESIZE,
+      autoCenter: Phaser.Scale.NO_CENTER,
     },
     scene: [RaceScene],
   });

@@ -5,12 +5,21 @@ import { useEffect, useState } from "react";
 import { pb, recordEventSchema, roomPlayerSchema, roomSchema, type Room } from "../lib/pb";
 import { useAuthStore } from "../stores/use-auth-store";
 import { useLobbyStore } from "../stores/use-lobby-store";
+import { IconAlert, IconCopy, IconDoor, IconDrivers, IconFinish } from "./icons";
 
 interface SeatView {
   id: string;
   userId: string;
   name: string;
   ready: boolean;
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 }
 
 /**
@@ -30,6 +39,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
   const [seats, setSeats] = useState<SeatView[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const myUserId = authUser?.id ?? pb.authStore.record?.id ?? null;
   const isHost = room !== null && myUserId !== null && room.owner === myUserId;
@@ -182,38 +192,55 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     window.location.assign("/lobby");
   };
 
+  // Bots fill the rest of the grid when enabled: maxPlayers minus humans.
+  const botCount = room?.botsFill ? Math.max(room.maxPlayers - seats.length, 0) : 0;
+  const gridTotal = seats.length + botCount;
+
   const onStartRace = async () => {
     if (!isHost || !room) return;
-    const humanSeats = seats.length;
-    if (humanSeats < 2) return;
-    // Fill the grid with bots if enabled: maxPlayers minus humans.
-    const botCount = room.botsFill ? Math.max(room.maxPlayers - humanSeats, 0) : 0;
+    if (gridTotal < 2) return;
     const botSeed = Math.floor(Math.random() * 1_000_000);
-    await pb.collection("rooms").update(roomId, { status: "started" });
-    await pb.collection("races").create({
+    // Only transition open -> started: the rooms update rule rejects a
+    // started -> started rewrite (and the realtime event already fired).
+    if (room.status === "open") {
+      await pb.collection("rooms").update(roomId, { status: "started" });
+    }
+    const race = await pb.collection("races").create({
       room: roomId,
       trackId: "brewery-yard",
       status: "pending",
       botSeed,
       botCount,
     });
-    setError("Race created!");
+    window.location.assign(`/race/${race.id}`);
   };
 
   const onCloseRoom = async () => {
-    if (!isHost) return;
+    if (!isHost || !room) return;
+    // Host closing the room kicks everyone back to the lobby via realtime.
     await pb.collection("rooms").update(roomId, { status: "closed" });
     window.location.assign("/lobby");
   };
 
+  const onCopyCode = async () => {
+    if (!room?.code) return;
+    try {
+      await navigator.clipboard.writeText(room.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard unavailable (permissions/insecure context): ignore.
+    }
+  };
+
   if (status === "loading") {
-    return <main className="opacity-70">Loading roomâ€¦</main>;
+    return <main className="opacity-70">Loading room…</main>;
   }
   if (status === "missing" || !room) {
     return (
-      <main className="flex flex-col items-center gap-3">
-        <p>Room not found or closed.</p>
-        <a href="/lobby" className="underline">
+      <main className="card mx-auto flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
+        <p className="chalk text-2xl">This room closed or never existed</p>
+        <a href="/lobby" className="btn-primary w-full py-3">
           Back to lobby
         </a>
       </main>
@@ -222,56 +249,104 @@ export default function RoomPage({ roomId }: { roomId: string }) {
 
   return (
     <main className="flex w-full flex-col gap-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
-            {room.name}
-          </h1>
-          <p className="text-sm opacity-70">
-            {seats.length}/{room.maxPlayers} players Â· code{" "}
-            <span className="chalk chalk-write text-2xl tracking-wide" data-testid="room-code">
-              {room.code ?? "â€”"}
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl tracking-[0.04em] text-[var(--brewpub-chalk)]">{room.name}</h1>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-[var(--brewpub-chalk-dim)]">
+              {seats.length}/{room.maxPlayers} players
             </span>
-          </p>
+            <span className="chalk-tag">
+              <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+                Code
+              </span>
+              <button
+                type="button"
+                onClick={() => void onCopyCode()}
+                className="chalk text-2xl tracking-[0.15em] text-[var(--brewpub-amber)]"
+                title={copied ? "Copied!" : "Copy code"}
+                data-testid="room-code"
+              >
+                {room.code ?? "······"}
+              </button>
+              <IconCopy className="h-3.5 w-3.5 text-[var(--brewpub-steel)]" />
+            </span>
+          </div>
         </div>
         <button
           type="button"
           onClick={() => void onLeave()}
-          className="text-sm text-[var(--brewpub-steel)] underline underline-offset-4 hover:text-[var(--brewpub-chalk)]"
+          className="flex items-center gap-1.5 text-sm text-[var(--brewpub-steel)] underline underline-offset-4 hover:text-[var(--brewpub-chalk)]"
         >
+          <IconDoor className="h-4 w-4" />
           {isHost ? "Close & leave" : "Leave"}
         </button>
-      </div>
+      </header>
 
       {error && (
-        <p role="alert" className="text-sm text-amber-300" data-testid="room-note">
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-[rgba(238,138,108,0.4)] bg-[rgba(238,138,108,0.08)] px-3.5 py-2.5 text-sm leading-snug text-[var(--brewpub-danger)]"
+          data-testid="room-note"
+        >
+          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </p>
       )}
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-          Players
-        </h2>
-        <ul className="flex flex-col gap-1 text-sm" data-testid="seat-list">
+      <section className="card flex flex-col gap-3 p-5">
+        <header className="flex items-center gap-2.5">
+          <IconDrivers className="h-5 w-5 text-[var(--brewpub-amber)]" />
+          <h2 className="text-base tracking-[0.04em] text-[var(--brewpub-chalk)]">
+            Drivers on the grid
+          </h2>
+          {room.botsFill && (
+            <span className="ml-auto text-xs text-[var(--brewpub-steel)]">
+              Bots fill empty slots
+            </span>
+          )}
+        </header>
+        <ul className="flex flex-col" data-testid="seat-list">
           {seats.map((seat) => (
             <li
               key={seat.id}
-              className="flex items-center justify-between border-b border-[var(--brewpub-steel-dim)] py-1.5"
+              className="flex items-center justify-between gap-3 border-b border-[var(--brewpub-steel-dim)] py-2.5 last:border-b-0"
               data-testid="seat-row"
             >
-              <span>
-                {seat.name}
-                {seat.userId === room.owner && <span className="opacity-60"> (host)</span>}
+              <span className="flex items-center gap-2.5">
+                <span
+                  aria-hidden
+                  className="chalk flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(245,241,232,0.35)] bg-[var(--brewpub-ground-sink)] text-xs"
+                >
+                  {initialsOf(seat.name)}
+                </span>
+                <span className="text-[var(--brewpub-chalk)]">
+                  {seat.name}
+                  {seat.userId === room.owner && (
+                    <span className="ml-1.5 rounded-md bg-[rgba(245,166,35,0.14)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--brewpub-amber)]">
+                      Host
+                    </span>
+                  )}
+                </span>
               </span>
               <span
                 data-testid="seat-ready"
-                className={`chalk text-xl ${seat.ready ? "text-[var(--brewpub-win)]" : "opacity-40"}`}
+                className={`chalk text-lg ${
+                  seat.ready
+                    ? "text-[var(--brewpub-win)]"
+                    : "text-[var(--brewpub-chalk-dim)] opacity-60"
+                }`}
               >
                 {seat.ready ? "ready" : "not ready"}
               </span>
             </li>
           ))}
+          {room.botsFill && (
+            <li className="flex items-center justify-between px-0.5 py-2.5 text-sm text-[var(--brewpub-steel)]">
+              <span>{botCount} bots on the grid</span>
+              <span className="chalk text-lg opacity-60">waiting</span>
+            </li>
+          )}
         </ul>
       </section>
 
@@ -279,7 +354,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
         <button
           type="button"
           onClick={() => void toggleReady()}
-          className="self-start rounded-lg bg-[var(--brewpub-amber)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5"
+          className="self-start rounded-xl border border-[var(--brewpub-amber)] bg-[rgba(245,166,35,0.08)] px-5 py-2.5 text-sm font-bold uppercase tracking-wide text-[var(--brewpub-amber)] transition-colors hover:bg-[rgba(245,166,35,0.16)]"
           data-testid="ready-toggle"
         >
           {seats.find((s) => s.userId === myUserId)?.ready ? "Set not ready" : "Set ready"}
@@ -287,28 +362,40 @@ export default function RoomPage({ roomId }: { roomId: string }) {
       )}
 
       {isHost && (
-        <section className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => void onStartRace()}
-            disabled={seats.length < 2}
-            className="rounded-lg bg-[var(--brewpub-win)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0"
-            data-testid="start-race"
-          >
-            Start race
-          </button>
-          <button
-            type="button"
-            onClick={() => void onCloseRoom()}
-            className="rounded-lg bg-[var(--brewpub-danger)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)]"
-          >
-            Close room
-          </button>
+        <section className="card flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => void onStartRace()}
+              disabled={gridTotal < 2}
+              className="btn-primary px-6 py-2.5"
+              data-testid="start-race"
+            >
+              <IconFinish className="h-4 w-4" />
+              Start race
+            </button>
+            <button
+              type="button"
+              onClick={() => void onCloseRoom()}
+              className="btn-danger px-5 py-2.5"
+            >
+              Close room
+            </button>
+          </div>
+          {gridTotal < 2 && (
+            <p
+              className="flex items-center gap-2 text-xs text-[var(--brewpub-steel)]"
+              data-testid="start-hint"
+            >
+              <IconAlert className="h-3.5 w-3.5" />
+              Need at least 2 racers on the grid (humans or bots).
+            </p>
+          )}
         </section>
       )}
 
       {room.status !== "open" && (
-        <p className="text-sm opacity-70" data-testid="room-status">
+        <p className="text-sm text-[var(--brewpub-chalk-dim)]" data-testid="room-status">
           Room status: {room.status}
         </p>
       )}

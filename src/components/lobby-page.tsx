@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { pb, recordEventSchema, roomSchema, type Room } from "../lib/pb";
 import { generateRoomCode, normalizeRoomCode } from "../lib/room-code";
 import { useLobbyStore } from "../stores/use-lobby-store";
+import { IconAlert, IconArrow, IconGarage, IconTicket, IconTruck } from "./icons";
 
 /**
  * Navigates to a room page. Uses a full navigation instead of the typed
@@ -137,12 +138,12 @@ export default function LobbyPage() {
 
   if (!user) {
     return (
-      <main className="flex flex-col items-center gap-3">
-        <p>Sign in to see the lobby.</p>
-        <a
-          href="/login"
-          className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)]"
-        >
+      <main className="card mx-auto flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
+        <p className="chalk text-2xl">The taproom opens for drivers only</p>
+        <p className="text-sm text-[var(--brewpub-chalk-dim)]">
+          Sign in to see open rooms and host your own.
+        </p>
+        <a href="/login" className="btn-primary w-full py-3">
           Log in
         </a>
       </main>
@@ -150,17 +151,32 @@ export default function LobbyPage() {
   }
 
   return (
-    <main className="flex w-full flex-col gap-6">
-      <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
-        Taproom lobby
-      </h1>
+    <main className="flex w-full flex-col gap-8">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-3xl tracking-[0.04em] text-[var(--brewpub-chalk)]">Taproom lobby</h1>
+        <p className="max-w-[60ch] text-sm leading-relaxed text-[var(--brewpub-chalk-dim)]">
+          Host a table or join one with a code. Rooms fill with bots until the grid is full.
+        </p>
+      </header>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-          Create room
-        </h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
+      {(actionError || error) && (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-[rgba(238,138,138,0.4)] bg-[rgba(238,138,108,0.08)] px-3.5 py-2.5 text-sm leading-snug text-[var(--brewpub-danger)]"
+          data-testid="lobby-error"
+        >
+          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          {actionError ?? error}
+        </p>
+      )}
+
+      <div className="grid w-full gap-4 lg:grid-cols-2">
+        <section className="card flex flex-col gap-4 p-5">
+          <header className="flex items-center gap-2.5">
+            <IconGarage className="h-5 w-5 text-[var(--brewpub-amber)]" />
+            <h2 className="text-base tracking-[0.04em] text-[var(--brewpub-chalk)]">Host a race</h2>
+          </header>
+          <label className="field-label">
             Name
             <input
               value={name}
@@ -168,103 +184,108 @@ export default function LobbyPage() {
               minLength={2}
               maxLength={60}
               required
-              className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
+              className="field"
+              placeholder="Friday night delivery"
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Max players
-            <select
-              value={maxPlayers}
-              onChange={(e) => setMaxPlayers(Number(e.target.value))}
-              className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
-            >
-              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={botsFill}
-              onChange={(e) => setBotsFill(e.target.checked)}
-            />
-            Fill with bots
-          </label>
+          <div className="flex items-end gap-4">
+            <label className="field-label w-24">
+              Max players
+              <select
+                value={maxPlayers}
+                onChange={(e) => setMaxPlayers(Number(e.target.value))}
+                className="field"
+              >
+                {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 pb-2.5 text-sm text-[var(--brewpub-chalk-dim)]">
+              <input
+                type="checkbox"
+                checked={botsFill}
+                onChange={(e) => setBotsFill(e.target.checked)}
+              />
+              Fill with bots
+            </label>
+          </div>
           <button
             type="button"
             onClick={() => void onCreate()}
             disabled={busy || name.trim().length < 2}
-            className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+            className="btn-primary mt-auto w-full py-2.5"
           >
-            Create
+            Create room
           </button>
-        </div>
-      </section>
+        </section>
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-          Join by code
-        </h2>
-        <div className="flex items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
+        <section className="card flex flex-col gap-4 p-5">
+          <header className="flex items-center gap-2.5">
+            <IconTicket className="h-5 w-5 text-[var(--brewpub-amber)]" />
+            <h2 className="text-base tracking-[0.04em] text-[var(--brewpub-chalk)]">
+              Join by code
+            </h2>
+          </header>
+          <label className="field-label">
             Room code
             <input
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
               maxLength={6}
               placeholder="K7T2XW"
-              className="w-40 rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 font-mono uppercase tracking-widest text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
+              className="field w-44 text-lg tracking-[0.3em]"
             />
           </label>
           <button
             type="button"
             onClick={() => void onJoinByCode()}
             disabled={busy}
-            className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+            className="btn-primary mt-auto w-full py-2.5"
           >
-            Join
+            Join room
           </button>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      {(actionError || error) && (
-        <p role="alert" className="text-sm text-[var(--brewpub-danger)]" data-testid="lobby-error">
-          {actionError ?? error}
-        </p>
-      )}
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-          Open rooms
-        </h2>
+      <section className="flex flex-col gap-3">
+        <header className="flex items-center gap-2.5">
+          <IconTruck className="h-5 w-5 text-[var(--brewpub-amber)]" />
+          <h2 className="text-base tracking-[0.04em] text-[var(--brewpub-chalk)]">Open rooms</h2>
+        </header>
         <ul className="flex flex-col gap-2 text-sm" data-testid="room-list">
           {rooms.map((room) => (
             <li
               key={room.id}
-              className="flex items-center justify-between rounded-lg border-b border-[var(--brewpub-steel-dim)] bg-transparent px-4 py-3"
+              className="card flex items-center justify-between gap-3 px-4 py-3"
               data-testid="room-row"
             >
-              <span>
-                {room.name}
-                <span className="opacity-60">
-                  {" "}
-                  · {room.maxPlayers} max · code {room.code ?? "—"}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-[var(--brewpub-chalk)]">
+                  {room.name}
+                </span>
+                <span className="text-xs text-[var(--brewpub-steel)]">
+                  Up to {room.maxPlayers} drivers · Code {room.code ?? "······"}
                 </span>
               </span>
               <button
                 type="button"
                 onClick={() => void onJoin(room)}
                 disabled={busy}
-                className="rounded-lg bg-[var(--brewpub-amber)] px-3 py-1.5 font-bold uppercase text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+                className="btn-ghost shrink-0 px-3.5 py-1.5 text-xs"
               >
                 Join
+                <IconArrow className="h-3.5 w-3.5" />
               </button>
             </li>
           ))}
-          {rooms.length === 0 && <li className="opacity-60">No open rooms. Create one!</li>}
+          {rooms.length === 0 && (
+            <li className="card-sunken px-4 py-6 text-center text-[var(--brewpub-chalk-dim)]">
+              No open rooms right now. Host the first one!
+            </li>
+          )}
         </ul>
       </section>
     </main>

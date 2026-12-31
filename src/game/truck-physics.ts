@@ -1,4 +1,5 @@
-import { circleVsAabb, getTrack, type TrackData, type Vec2 } from "./track";
+import { circleVsAabb, circleVsCircle, getTrack, type TrackData, type Vec2 } from "./track";
+import { PUDDLE_SPEED_KEEP, PUDDLE_STEER_BOOST } from "./powerups";
 
 /** Tunable truck physics constants (world units, seconds). */
 export const TRUCK_ACCEL = 14;
@@ -32,6 +33,10 @@ export interface TruckState {
 export interface StepOptions {
   /** Max-speed multiplier (turbo = 1.5). */
   maxSpeedMultiplier?: number;
+  /** True while the truck is airborne over a ramp: ground props are passed over. */
+  airborne?: boolean;
+  /** True on a slippery puddle: steering amplifies and the speed damps. */
+  slip?: boolean;
 }
 
 /**
@@ -70,9 +75,13 @@ export function stepTruck(
   }
 
   // Turning: rate scales with speed sign and magnitude (no spin while stopped).
+  // On a slippery puddle the steering amplifies and the speed damps.
   const speedFactor = Math.min(Math.abs(speed) / 8, 1);
   const dir = speed >= 0 ? 1 : -1;
-  const heading = state.heading + input.steer * TRUCK_TURN_RATE * speedFactor * dir * dt;
+  const steerBoost = options.slip ? PUDDLE_STEER_BOOST : 1;
+  const heading =
+    state.heading + input.steer * TRUCK_TURN_RATE * speedFactor * dir * steerBoost * dt;
+  if (options.slip) speed *= Math.pow(PUDDLE_SPEED_KEEP, dt * 60);
 
   // Integrate position along the heading. Forward is -z at heading 0.
   const sin = Math.sin(heading);
@@ -80,7 +89,8 @@ export function stepTruck(
   let x = state.x - sin * speed * dt;
   let z = state.z - cos * speed * dt;
 
-  // Collisions against walls (bounds) and obstacles.
+  // Collisions: bounds walls always block; obstacles and solid props stop the
+  // truck on the ground (they are passed over while airborne).
   let collided = false;
   const resolve = (result: { nx: number; nz: number; depth: number }) => {
     x += result.nx * result.depth;
@@ -100,9 +110,19 @@ export function stepTruck(
   if (z + TRUCK_RADIUS > track.bounds.maxZ) {
     resolve({ nx: 0, nz: -1, depth: z + TRUCK_RADIUS - track.bounds.maxZ });
   }
-  for (const obstacle of track.obstacles) {
-    const hit = circleVsAabb(x, z, TRUCK_RADIUS, obstacle);
-    if (hit) resolve(hit);
+  if (!options.airborne) {
+    for (const obstacle of track.obstacles) {
+      const hit = circleVsAabb(x, z, TRUCK_RADIUS, obstacle);
+      if (hit) resolve(hit);
+    }
+    for (const solid of track.solids) {
+      const hit = circleVsAabb(x, z, TRUCK_RADIUS, solid);
+      if (hit) resolve(hit);
+    }
+    for (const barrel of track.barrels ?? []) {
+      const hit = circleVsCircle(x, z, TRUCK_RADIUS, barrel);
+      if (hit) resolve(hit);
+    }
   }
 
   const finalSpeed = collided ? speed * TRUCK_COLLISION_KEEP : speed;

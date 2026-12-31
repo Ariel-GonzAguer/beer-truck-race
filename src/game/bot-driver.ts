@@ -1,17 +1,18 @@
-import type { TrackData, Vec2 } from "./track";
+import { progressLap, type LapState } from "./lap-tracker";
+import { BOT_ROUTE, type TrackData, type Vec2 } from "./track";
 import { stepTruck, TRUCK_MAX_SPEED, type TruckInput, type TruckState } from "./truck-physics";
 
 /** Fraction of TRUCK_MAX_SPEED at which a bot cruises on straights. */
-const CRUISE_MIN = 0.8;
-const CRUISE_MAX = 0.95;
+const CRUISE_MIN = 0.84;
+const CRUISE_MAX = 0.96;
 /** Slow-down factor when approaching a sharp turn. */
-const TURN_SLOWDOWN = 0.55;
-/** Lateral offset per bot slot (staggered racing line, in world units). */
-const LANE_OFFSETS = [-1.5, 1.5, -3, 3, -4.5, 4.5];
+const TURN_SLOWDOWN = 0.42;
+/** Lateral lane offset per bot slot (staggered racing line, world units). */
+const LANE_OFFSETS = [-1.4, 1.4, -2.8, 2.8, -4.2, 4.2];
 /** Steering gain for the proportional controller. */
-const STEER_GAIN = 2.2;
-/** Distance at which the next checkpoint is considered reached (aim radius). */
-const WAYPOINT_RADIUS = 5;
+const STEER_GAIN = 2.4;
+/** Distance along the route ahead of the bot used as steering target. */
+const LOOKAHEAD = 10;
 
 /**
  * Deterministic PRNG (mulberry32): identical seed => identical sequence.
@@ -31,15 +32,14 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export interface BotDriver {
+export interface BotDriver extends LapState {
   state: TruckState;
   /** Target cruise speed in world units/s. */
   cruiseSpeed: number;
-  /** Lateral lane offset. */
+  /** Lateral lane offset relative to the racing line. */
   laneOffset: number;
-  lap: number;
-  checkpointIndex: number;
-  finished: boolean;
+  /** Index of the next route waypoint the bot is advancing towards. */
+  routeIndex: number;
   lapStartMs: number;
   bestLapMs: number | null;
   totalTimeMs: number;
@@ -63,6 +63,7 @@ export function createBot(args: {
     state: { x: args.spawn.x, z: args.spawn.z, heading: args.spawn.heading, speed: 0 },
     cruiseSpeed: cruise,
     laneOffset,
+    routeIndex: 0,
     lap: 1,
     checkpointIndex: 0,
     finished: false,
@@ -72,35 +73,120 @@ export function createBot(args: {
   };
 }
 
-/** The waypoint the bot should aim at: next checkpoint offset to its lane. */
-export function botWaypoint(bot: BotDriver, track: TrackData): Vec2 {
-  const cp = track.checkpoints[bot.checkpointIndex] ?? track.checkpoints[0];
-  if (!cp) return { x: bot.state.x, z: bot.state.z };
-  // Perpendicular offset to the left of the driving direction.
-  const dx = cp.x - bot.state.x;
-  const dz = cp.z - bot.state.z;
-  const dist = Math.max(Math.sqrt(dx * dx + dz * dz), 1e-6);
-  // Left of direction (dx,dz) is (dz,-dx) normalized... for x/z plane with y up,
-  // left of heading towards +x is -z; compute perpendicular:
-  const px = dz / dist;
-  const pz = -dx / dist;
-  const aim = Math.min(WAYPOINT_RADIUS, dist * 0.5);
-  return {
-    x: cp.x + px * bot.laneOffset * (aim / WAYPOINT_RADIUS),
-    z: cp.z + pz * bot.laneOffset * (aim / WAYPOINT_RADIUS),
-  };
+/** Unit direction of a route segment a->b (fallback +x when degenerate). */
+function segmentDir(a: Vec2, b: Vec2): Vec2 {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz);
+  return len > 1e-6 ? { x: dx / len, z: dz / len } : { x: 1, z: 0 };
 }
 
-/** Sharpness of the upcoming turn: angle between current and next segment. */
-function turnSharpness(bot: BotDriver, track: TrackData): number {
-  const cp = track.checkpoints[bot.checkpointIndex] ?? track.checkpoints[0];
-  if (!cp) return 0;
-  const nextCp = track.checkpoints[(bot.checkpointIndex + 1) % track.checkpoints.length] ?? cp;
-  const a1 = Math.atan2(cp.x - bot.state.x, cp.z - bot.state.z);
-  const a2 = Math.atan2(nextCp.x - cp.x, nextCp.z - cp.z);
-  let diff = Math.abs(a2 - a1);
-  if (diff > Math.PI) diff = Math.PI * 2 - diff;
-  return diff; // 0 straight, PI sharp turn
+/** Applies the bot lane offset perpendicular to the local route direction. */
+function offsetPoint(p: Vec2, dir: Vec2, laneOffset: number): Vec2 {
+  // Left normal of (dx, dz) in x/z driving frame: (dz, -dx) gives left side.
+  return { x: p.x + dir.z * laneOffset, z: p.z - dir.x * laneOffset };
+}
+
+/**
+ * Steering target on the asphalt ring: advances `LOOKAHEAD` units along
+ * BOT_ROUTE from the bot's projection, shifted to the bot's lane.
+ *
+ * @example
+ * const aim = botWaypoint(bot, track);
+ */
+export function botWaypoint(bot: BotDriver, _track: TrackData): Vec2 {
+  const n = BOT_ROUTE.length;
+  if (n === 0) return { x: bot.state.x, z: bot.state.z };
+
+  // Find the closest point on the polyline (starting search near routeIndex so
+  // we never snap backwards to another part of the loop).
+  let bestSeg = bot.routeIndex % n;
+  let bestT = 0;
+  let bestDistSq = Infinity;
+  const startSeg = (bot.routeIndex - 2 + 2 * n) % n;
+  for (let k = 0; k < 5; k++) {
+    const i = (startSeg + k) % n;
+    const a = BOT_ROUTE[i]!;
+    const b = BOT_ROUTE[(i + 1) % n]!;
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const lenSq = abx * abx + abz * abz || 1;
+    const t = Math.max(
+      0,
+      Math.min(1, ((bot.state.x - a.x) * abx + (bot.state.z - a.z) * abz) / lenSq),
+    );
+    const px = a.x + abx * t;
+    const pz = a.z + abz * t;
+    const dSq = (bot.state.x - px) ** 2 + (bot.state.z - pz) ** 2;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestSeg = i;
+      bestT = t;
+    }
+  }
+
+  // Walk forward LOOKAHEAD units along the polyline from that projection.
+  let seg = bestSeg;
+  let t = bestT;
+  let remaining = LOOKAHEAD;
+  for (let guard = 0; guard < n + 2 && remaining > 0; guard++) {
+    const a = BOT_ROUTE[seg % n]!;
+    const b = BOT_ROUTE[(seg + 1) % n]!;
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    const leftInSeg = (1 - t) * segLen;
+    if (leftInSeg >= remaining && segLen > 0) {
+      t += remaining / segLen;
+      remaining = 0;
+    } else {
+      remaining -= leftInSeg;
+      seg = (seg + 1) % n;
+      t = 0;
+    }
+  }
+  const a = BOT_ROUTE[seg % n]!;
+  const b = BOT_ROUTE[(seg + 1) % n]!;
+  const base = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  const dir = segmentDir(BOT_ROUTE[(seg + n - 1) % n]!, BOT_ROUTE[seg % n]!);
+  // Use current segment direction when moving (smooth enough on straights/corners).
+  const curDir = segmentDir(a, b);
+  const blendDir: Vec2 = {
+    x: dir.x * 0.35 + curDir.x * 0.65,
+    z: dir.z * 0.35 + curDir.z * 0.65,
+  };
+  const norm = Math.hypot(blendDir.x, blendDir.z) || 1;
+  return offsetPoint(base, { x: blendDir.x / norm, z: blendDir.z / norm }, bot.laneOffset);
+}
+
+/**
+ * Advances routeIndex past waypoints the bot has already passed (projection
+ * along segment or close proximity), pure and deterministic.
+ */
+function advanceRouteIndex(bot: BotDriver): number {
+  const n = BOT_ROUTE.length;
+  let idx = bot.routeIndex;
+  for (let guard = 0; guard < n; guard++) {
+    const prev = BOT_ROUTE[(idx - 1 + n) % n]!;
+    const cur = BOT_ROUTE[idx % n]!;
+    const segDir = segmentDir(prev, cur);
+    const toBot = (bot.state.x - cur.x) * segDir.x + (bot.state.z - cur.z) * segDir.z;
+    const dist = Math.hypot(bot.state.x - cur.x, bot.state.z - cur.z);
+    if (toBot > 0 || dist < 4) idx = (idx + 1) % n;
+    else break;
+  }
+  return idx;
+}
+
+/** Sharpness of the upcoming turn from current segment to next segment (0..PI). */
+function turnSharpness(bot: BotDriver): number {
+  const n = BOT_ROUTE.length;
+  const cur = BOT_ROUTE[bot.routeIndex % n]!;
+  const next = BOT_ROUTE[(bot.routeIndex + 1) % n]!;
+  const after = BOT_ROUTE[(bot.routeIndex + 2) % n]!;
+  const d1 = segmentDir(cur, next);
+  const d2 = segmentDir(next, after);
+  // Angle between segments: 0 straight, ~1.57 right-angle corner.
+  const dot = Math.max(-1, Math.min(1, d1.x * d2.x + d1.z * d2.z));
+  return Math.acos(dot);
 }
 
 /**
@@ -111,70 +197,77 @@ function turnSharpness(bot: BotDriver, track: TrackData): number {
  */
 export function botInput(bot: BotDriver, track: TrackData): TruckInput {
   const waypoint = botWaypoint(bot, track);
-  // Desired heading towards the waypoint.
+  // Desired heading towards the waypoint (forward = -z at heading 0).
   const desired = Math.atan2(-(waypoint.x - bot.state.x), -(waypoint.z - bot.state.z));
   let error = desired - bot.state.heading;
-  // Normalize to [-PI, PI].
   while (error > Math.PI) error -= Math.PI * 2;
   while (error < -Math.PI) error += Math.PI * 2;
   const steer = Math.max(-1, Math.min(1, error * STEER_GAIN));
-  // Slow down for sharp turns.
-  const sharp = turnSharpness(bot, track);
-  const target = bot.cruiseSpeed * (1 - TURN_SLOWDOWN * Math.min(sharp / Math.PI, 1));
-  const throttle = bot.state.speed > target ? -0.4 : 1;
+  // Slow down for sharp turns so bots stay on the asphalt through corners.
+  const sharp = turnSharpness(bot);
+  const target = bot.cruiseSpeed * (1 - TURN_SLOWDOWN * Math.min(sharp / 1.6, 1));
+  const throttle = bot.state.speed > target + 0.4 ? -0.35 : 1;
+  void track;
   return { steer, throttle };
 }
 
 /**
- * Advances a bot one step and returns its progress events.
+ * Advances a bot one step. Lap and finish rules are SHARED with the human
+ * player via `progressLap`: 3 ordered checkpoints plus crossing the painted
+ * finish strip forward. Deterministic for a given seed and inputs.
  *
  * @example
- * const { driver, lapCompleted, finished } = stepBot(bot, track, dt);
+ * const { driver, lapCompleted, finished } = stepBot(bot, track, dt, ms);
  */
 export function stepBot(
   bot: BotDriver,
   track: TrackData,
   dt: number,
   elapsedMs: number,
+  airborne = false,
 ): { driver: BotDriver; lapCompleted: boolean; finished: boolean } {
   if (bot.finished) {
-    return { driver: bot, lapCompleted: false, finished: true };
+    // Finished bots keep driving around the circuit so they never freeze as
+    // an obstacle on the finish line; their totalTimeMs stays frozen.
+    const state = stepTruck(bot.state, botInput(bot, track), track, dt, { airborne });
+    const moved: BotDriver = { ...bot, state };
+    moved.routeIndex = advanceRouteIndex(moved);
+    return { driver: moved, lapCompleted: false, finished: true };
   }
   const input = botInput(bot, track);
-  const state = stepTruck(bot.state, input, track, dt);
-  // Checkpoint in order (same rules as players).
-  const next = track.checkpoints[bot.checkpointIndex] ?? track.checkpoints[0];
-  if (!next) return { driver: bot, lapCompleted: false, finished: false };
-  const dx = next.x - state.x;
-  const dz = next.z - state.z;
-  const lapCompleted = dx * dx + dz * dz <= 36; // radius 6
-  let lap = bot.lap;
-  let checkpointIndex = bot.checkpointIndex;
-  let finished = false;
-  let bestLapMs = bot.bestLapMs;
-  if (lapCompleted) {
-    checkpointIndex = (checkpointIndex + 1) % track.checkpoints.length;
-    if (checkpointIndex === 0) {
-      const lapMs = elapsedMs - bot.lapStartMs;
-      if (bestLapMs === null || lapMs < bestLapMs) bestLapMs = lapMs;
-      lap += 1;
-      if (lap > 3) {
-        finished = true;
-        lap = 3;
-      }
-    }
-  }
-  return {
-    driver: {
-      ...bot,
-      state,
-      lap,
-      checkpointIndex,
-      finished,
-      bestLapMs,
-      totalTimeMs: elapsedMs,
-    },
-    lapCompleted,
-    finished,
+  const state = stepTruck(bot.state, input, track, dt, { airborne });
+
+  const prevLap: LapState = {
+    lap: bot.lap,
+    checkpointIndex: bot.checkpointIndex,
+    finished: bot.finished,
   };
+  const lapRes = progressLap(
+    prevLap,
+    { x: bot.state.x, z: bot.state.z },
+    { x: state.x, z: state.z },
+    track,
+  );
+
+  let bestLapMs = bot.bestLapMs;
+  let lapStartMs = bot.lapStartMs;
+  if (lapRes.lapCompleted) {
+    const lapMs = elapsedMs - bot.lapStartMs;
+    if (bestLapMs === null || lapMs < bestLapMs) bestLapMs = lapMs;
+    lapStartMs = elapsedMs;
+  }
+
+  const next: BotDriver = {
+    ...bot,
+    state,
+    lap: lapRes.tracker.lap,
+    checkpointIndex: lapRes.tracker.checkpointIndex,
+    finished: lapRes.tracker.finished,
+    lapStartMs,
+    bestLapMs,
+    totalTimeMs: elapsedMs,
+  };
+  next.routeIndex = advanceRouteIndex(next);
+
+  return { driver: next, lapCompleted: lapRes.lapCompleted, finished: next.finished };
 }

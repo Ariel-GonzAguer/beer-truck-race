@@ -4,6 +4,55 @@ import type Phaser from "phaser";
 export interface TruckMesh {
   container: Phaser.GameObjects.Mesh3D;
   wheels: Phaser.GameObjects.Mesh3D[];
+  /** Leaf meshes with their original tint (needed because setTint is per-mesh). */
+  parts: Array<{ mesh: Phaser.GameObjects.Mesh3D; baseTint: number }>;
+}
+
+/**
+ * Recursively collects leaf meshes (those with geometry) under a container.
+ */
+function collectLeafMeshes(m: Phaser.GameObjects.Mesh3D, out: Phaser.GameObjects.Mesh3D[]): void {
+  if (m.children.length === 0) {
+    out.push(m);
+    return;
+  }
+  for (const child of m.children) collectLeafMeshes(child, out);
+}
+
+/**
+ * Tints every part of a truck (multiplying each part's original tint) or
+ * restores its original colors when `tint` is null.
+ * Phaser World3D `setTint` only affects one mesh, not a container's children.
+ *
+ * @example
+ * tintTruck(truck, 0xffb020); // amber stun tint
+ * tintTruck(truck, null); // restore normal colors
+ */
+export function tintTruck(truck: TruckMesh, tint: number | null): void {
+  for (const part of truck.parts) {
+    if (tint === null) {
+      part.mesh.setTint(part.baseTint);
+      continue;
+    }
+    const r = (((part.baseTint >> 16) & 0xff) * ((tint >> 16) & 0xff)) >> 8;
+    const g = (((part.baseTint >> 8) & 0xff) * ((tint >> 8) & 0xff)) >> 8;
+    const b = ((part.baseTint & 0xff) * (tint & 0xff)) >> 8;
+    part.mesh.setTint((r << 16) | (g << 8) | b);
+  }
+}
+
+/**
+ * Fades every part of a truck (e.g. disconnected remote players), since
+ * container alpha does not propagate to child meshes in World3D.
+ *
+ * @example
+ * fadeTruck(truck, 0.35);
+ */
+export function fadeTruck(truck: TruckMesh, alpha: number): void {
+  for (const part of truck.parts) {
+    part.mesh.setAlpha(alpha);
+    part.mesh.setTransparent(alpha < 0.999);
+  }
 }
 
 /**
@@ -82,5 +131,8 @@ export function buildTruck(
   }
 
   container.rotationY = heading;
-  return { container, wheels };
+  const leaves: Phaser.GameObjects.Mesh3D[] = [];
+  collectLeafMeshes(container, leaves);
+  const parts = leaves.map((m) => ({ mesh: m, baseTint: m.tint }));
+  return { container, wheels, parts };
 }

@@ -31,7 +31,7 @@ Se juega en sesiones cortas (carreras de 2-5 minutos), principalmente en el celu
 - Auth obligatoria email+password (PocketBase); sin login social.
 - Salas con código de 6 caracteres; relleno con bots deterministas; carreras de 3 vueltas.
 - Multiplayer best-effort (no autoritativo): interpolación client-side con buffer de 100 ms.
-- 4 power-ups: Lúpulo (turbo), Malta (escudo), Agua (spray), Levadura (aplasta).
+- 4 power-ups: Lúpulo (turbo +50% durante 3s), Malta (bomba de malta hacia adelante), Agua (charco resbaladizo hacia atrás), Levadura (crece x2 durante 4s).
 - Perfil con stats agregadas (races/wins/podiums/best time) y últimas 5 carreras.
 - Deuda conocida: favicon ausente, chunk de Phaser de 1.4 MB gzip, debug logs en race-scene.
 

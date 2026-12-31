@@ -111,4 +111,43 @@ describe("stepBot (determinism + completion)", () => {
       expect(bot.state.z).toBeLessThanOrEqual(track.bounds.maxZ + 0.01);
     }
   });
+
+  it("follows the asphalt ring and completes laps by crossing the finish gate", () => {
+    // Grid start behind the finish strip, like a real race.
+    let bot = createBot({ seed: 42, slot: 0, spawn: track.botSpawns[0]! });
+    let ms = 0;
+    let lapsCounted = 0;
+    let roadSteps = 0;
+    let steps = 0;
+    const onRoad = (x: number, z: number) =>
+      Math.abs(x) <= 76.5 && Math.abs(z) <= 51.5 && (Math.abs(x) >= 63 || Math.abs(z) >= 38);
+
+    while (!bot.finished && steps < 60 * 60 * 8) {
+      ms += DT * 1000;
+      const res = stepBot(bot, track, DT, ms);
+      bot = res.driver;
+      if (res.lapCompleted) lapsCounted++;
+      if (onRoad(bot.state.x, bot.state.z)) roadSteps++;
+      steps++;
+    }
+    expect(bot.finished).toBe(true);
+    expect(lapsCounted).toBe(3);
+    expect(bot.bestLapMs).not.toBeNull();
+    // At least 85% of the race driven on the asphalt ring (not cutting the infield).
+    expect(roadSteps / steps).toBeGreaterThan(0.85);
+  });
+
+  it("every bot slot on the grid reaches the finish without getting stuck", () => {
+    for (let slot = 0; slot < 8; slot++) {
+      let bot = createBot({ seed: 7, slot, spawn: track.botSpawns[slot]! });
+      let ms = 0;
+      let steps = 0;
+      while (!bot.finished && steps < 60 * 60 * 8) {
+        ms += DT * 1000;
+        bot = stepBot(bot, track, DT, ms).driver;
+        steps++;
+      }
+      expect(bot.finished).toBe(true);
+    }
+  });
 });

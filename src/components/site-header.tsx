@@ -4,11 +4,12 @@ import { useEffect } from "react";
 import { Link } from "waku";
 
 import { useAuthStore } from "../stores/use-auth-store";
+import { IconDoor, IconTruck } from "./icons";
 
 /**
- * Top navigation styled as the taproom entry: barrel-mark brand, driver
- * link and logout. Rehydrates the auth store from the persisted PocketBase
- * session on mount.
+ * Top navigation styled as the taproom entry: truck-mark brand, driver link
+ * and logout. Rehydrates the auth store from the persisted PocketBase session
+ * on mount.
  *
  * @example
  * <SiteHeader />
@@ -22,40 +23,55 @@ export function SiteHeader() {
     void refresh();
   }, [refresh]);
 
+  const initials = user?.name
+    ? user.name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("")
+    : "";
+
   return (
-    <header className="flex w-full items-center justify-between border-b border-[var(--brewpub-amber-dim)] pb-3">
-      <Link to="/" className="flex items-center gap-2 no-underline">
+    <header className="flex w-full items-center justify-between gap-4 border-b border-[var(--brewpub-line)] pb-4">
+      <Link to="/" className="group flex items-center gap-2.5 no-underline">
         <span
           aria-hidden
-          className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--brewpub-amber)] text-xl"
+          className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brewpub-amber)] text-[var(--brewpub-ink)] shadow-[0_2px_6px_rgb(0_0_0/0.4)]"
         >
-          🍺
+          <IconTruck className="h-5.5 w-5.5" />
         </span>
-        <span className="text-lg font-bold uppercase tracking-[0.06em] text-[var(--brewpub-chalk)]">
+        <span className="text-base font-extrabold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)] transition-colors group-hover:text-[var(--brewpub-amber)]">
           Beer Truck Race
         </span>
       </Link>
       {user ? (
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-3 text-sm">
           <a
             href="/profile"
-            className="chalk text-lg underline decoration-[var(--brewpub-amber)] decoration-2 underline-offset-4"
+            className="flex items-center gap-2 no-underline"
             data-testid="header-user"
           >
-            {user.name}
+            <span
+              aria-hidden
+              className="chalk flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(245,241,232,0.35)] bg-[var(--brewpub-ground-sink)] text-xs"
+            >
+              {initials}
+            </span>
+            <span className="hidden text-[var(--brewpub-chalk)] sm:inline">{user.name}</span>
           </a>
           <button
             type="button"
             onClick={logout}
-            className="rounded bg-transparent px-3 py-1.5 font-semibold text-[var(--brewpub-steel)] transition-colors hover:text-[var(--brewpub-chalk)]"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold text-[var(--brewpub-steel)] transition-colors hover:text-[var(--brewpub-chalk)]"
           >
-            Log out
+            <IconDoor className="h-4 w-4" />
+            <span className="hidden sm:inline">Log out</span>
           </button>
         </div>
       ) : (
         <Link
           to="/login"
-          className="text-sm text-[var(--brewpub-steel)] underline hover:text-[var(--brewpub-chalk)]"
+          className="rounded-lg border border-[var(--brewpub-steel-dim)] px-4 py-1.5 text-sm font-bold uppercase tracking-wide text-[var(--brewpub-chalk)] no-underline transition-colors hover:border-[var(--brewpub-amber)] hover:text-[var(--brewpub-amber)]"
         >
           Log in
         </Link>

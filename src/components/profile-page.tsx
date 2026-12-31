@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 
 import { pb, playerStatsSchema, raceResultSchema } from "../lib/pb";
 import { useAuthStore } from "../stores/use-auth-store";
+import { IconAlert, IconClock, IconFinish, IconPodium, IconTrophy, IconWheel } from "./icons";
+
+function medal(position: number): string | null {
+  if (position === 1) return "var(--brewpub-win)";
+  if (position === 2) return "var(--brewpub-steel)";
+  if (position === 3) return "var(--brewpub-malt)";
+  return null;
+}
 
 interface ProfileData {
   name: string;
@@ -78,87 +86,101 @@ export default function ProfilePage() {
 
   if (!authUser && !data) {
     return (
-      <main className="flex flex-col items-center gap-3">
-        <p>
-          <a href="/login" className="underline">
-            Sign in
-          </a>{" "}
-          to see your profile.
+      <main className="card mx-auto flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
+        <IconWheel className="h-10 w-10 text-[var(--brewpub-amber)]" />
+        <p className="chalk text-2xl">Who's driving?</p>
+        <p className="text-sm text-[var(--brewpub-chalk-dim)]">
+          Sign in to see your stats and last races.
         </p>
+        <a href="/login" className="btn-primary w-full py-3">
+          Log in
+        </a>
       </main>
     );
   }
 
   if (error) {
-    return <main className="text-red-300">{error}</main>;
+    return (
+      <main className="flex items-start gap-2 text-sm text-[var(--brewpub-danger)]" role="alert">
+        <IconAlert className="h-4 w-4 shrink-0" />
+        {error}
+      </main>
+    );
   }
 
   if (!data) {
     return <main className="opacity-70">Loading profile…</main>;
   }
 
+  const stats = [
+    { icon: IconFinish, label: "Races", value: String(data.races), testid: "stat-races" },
+    { icon: IconTrophy, label: "Wins", value: String(data.wins), testid: "stat-wins" },
+    { icon: IconPodium, label: "Podiums", value: String(data.podiums), testid: "stat-podiums" },
+    {
+      icon: IconClock,
+      label: "Best time",
+      value: data.bestTimeMs > 0 ? `${(data.bestTimeMs / 1000).toFixed(1)}s` : "—",
+      testid: "stat-best",
+    },
+  ];
+
   return (
-    <main className="flex w-full flex-col gap-6">
-      <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
-        Driver profile
-      </h1>
+    <main className="flex w-full flex-col gap-8">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-3xl tracking-[0.04em] text-[var(--brewpub-chalk)]">Driver profile</h1>
+        <p className="text-sm text-[var(--brewpub-chalk-dim)]">
+          {data.name} · brewery yard veteran
+        </p>
+      </header>
 
       <section
-        className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5 sm:grid-cols-4"
+        className="card grid grid-cols-2 gap-px overflow-hidden sm:grid-cols-4"
         data-testid="profile-stats"
       >
-        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
-          <div className="chalk chalk-write text-4xl" data-testid="stat-races">
-            {data.races}
+        {stats.map((stat) => (
+          <div
+            key={stat.label}
+            className="flex flex-col items-center gap-1.5 bg-[var(--brewpub-ground-raise)] px-4 py-5"
+          >
+            <stat.icon className="h-5 w-5 text-[var(--brewpub-amber)]" aria-hidden />
+            <div
+              className="chalk text-3xl chalk-write text-[var(--brewpub-chalk)]"
+              data-testid={stat.testid}
+            >
+              {stat.value}
+            </div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[var(--brewpub-steel)]">
+              {stat.label}
+            </div>
           </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-            Races
-          </div>
-        </div>
-        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
-          <div className="chalk chalk-write text-4xl" data-testid="stat-wins">
-            {data.wins}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-            Wins
-          </div>
-        </div>
-        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
-          <div className="chalk chalk-write text-4xl" data-testid="stat-podiums">
-            {data.podiums}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-            Podiums
-          </div>
-        </div>
-        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
-          <div className="chalk chalk-write text-4xl" data-testid="stat-best">
-            {data.bestTimeMs > 0 ? `${(data.bestTimeMs / 1000).toFixed(1)}s` : "—"}
-          </div>
-          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-            Best time
-          </div>
-        </div>
+        ))}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
-          Last races
-        </h2>
-        <ul className="flex flex-col gap-1 text-sm" data-testid="profile-results">
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base tracking-[0.04em] text-[var(--brewpub-chalk)]">Last races</h2>
+        <ul className="flex flex-col gap-2 text-sm" data-testid="profile-results">
           {data.results.map((r) => (
-            <li
-              key={r.id}
-              className="flex items-center justify-between rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] px-4 py-2.5"
-            >
-              <span>
-                Position <strong>{r.position}</strong>
+            <li key={r.id} className="card flex items-center gap-3 px-4 py-3">
+              <span
+                className="chalk flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-base"
+                style={{
+                  borderColor: medal(r.position) ?? "var(--brewpub-steel-dim)",
+                  color: medal(r.position) ?? "var(--brewpub-chalk-dim)",
+                }}
+              >
+                {r.position}
+              </span>
+              <span className="flex-1 text-xs text-[var(--brewpub-steel)]">
+                {r.created.slice(0, 10)}
               </span>
               <span className="chalk text-xl">{(r.timeMs / 1000).toFixed(2)}s</span>
-              <span className="text-xs text-[var(--brewpub-steel)]">{r.created.slice(0, 10)}</span>
             </li>
           ))}
-          {data.results.length === 0 && <li className="opacity-60">No races yet. Go race!</li>}
+          {data.results.length === 0 && (
+            <li className="card-sunken px-4 py-6 text-center text-[var(--brewpub-chalk-dim)]">
+              No races yet. Grab a truck and go!
+            </li>
+          )}
         </ul>
       </section>
     </main>

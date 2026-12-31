@@ -7,8 +7,9 @@ import { setRaceSession } from "../game/race-session";
 import { useRaceStore } from "../stores/use-race-store";
 
 /**
- * Client-only race canvas: mounts the RaceScene game lazily and overlays
- * the HUD. Destroys the game on unmount.
+ * Client-only fullscreen race view: mounts the RaceScene game over the whole
+ * viewport (covering the site chrome) and overlays the HUD on top.
+ * Destroys the game on unmount.
  *
  * @example
  * <RaceCanvas trackId="brewery-yard" raceId="abc" botSeed={42} botCount={6} myUserId="u1" />
@@ -35,6 +36,8 @@ export function RaceCanvas({
 
     let cancelled = false;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     useRaceStore.getState().reset();
     setRaceSession({ trackId, raceId, botSeed, botCount, myUserId });
@@ -50,28 +53,27 @@ export function RaceCanvas({
 
     return () => {
       cancelled = true;
+      document.body.style.overflow = prevOverflow;
       game?.destroy(true);
     };
   }, []);
 
   return (
-    <div className="relative w-full max-w-[800px]">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-[#12100c] select-none">
       <div
         ref={containerRef}
-        className="w-full overflow-hidden rounded-xl"
-        style={{ aspectRatio: "4 / 3" }}
+        className="h-full w-full touch-none"
         aria-label="Race view"
         role="img"
-      >
-        {error && (
-          <p className="p-4 text-sm text-red-300" role="alert">
+      />
+      {error && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-6">
+          <p className="max-w-md text-center text-base text-red-300" role="alert">
             Failed to load the race: {error}
           </p>
-        )}
-      </div>
-      <div className="absolute inset-x-2 top-2">
-        <RaceHud trackId={trackId} raceId={raceId} />
-      </div>
+        </div>
+      )}
+      <RaceHud trackId={trackId} raceId={raceId} myUserId={myUserId} />
     </div>
   );
 }

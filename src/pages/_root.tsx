@@ -12,9 +12,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <title>Beer Truck Race</title>
       </head>
       <body>
-        <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-6 px-4 pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+        <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-8 px-4 pt-[var(--safe-top)] pb-[calc(var(--safe-bottom)+2rem)]">
           <SiteHeader />
           {children}
+          <footer className="mt-auto pt-6 text-center text-xs text-[var(--brewpub-steel)]">
+            Beer Truck Race · 3D races brewed with Phaser + Waku + PocketBase
+          </footer>
         </div>
       </body>
     </html>

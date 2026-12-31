@@ -61,22 +61,55 @@ describe("stepTruck", () => {
     expect(s.speed).toBeLessThan(TRUCK_MAX_SPEED * 0.5); // damped by collision
   });
 
-  it("cannot pass through an obstacle (anti-stuck push-out)", () => {
-    // Spawn right next to the obstacle at (-30,-20..-27,-17) and drive into it.
-    const near: TruckState = { x: -28.5, z: -24, heading: Math.PI / 2, speed: 0 };
-    const s = drive(near, 0, 1, 3);
+  it("solid obstacles, posts and barrels stop the truck on the ground", () => {
+    // 1) Crate obstacle: spawn just east of obstacles[0] facing -x (heading PI/2).
     const obstacle = BREWERY_YARD.obstacles[0]!;
-    // Truck center must not be inside the obstacle AABB expanded by radius.
-    const inside =
-      s.x > obstacle.minX - TRUCK_RADIUS &&
-      s.x < obstacle.maxX + TRUCK_RADIUS &&
-      s.z > obstacle.minZ - TRUCK_RADIUS &&
-      s.z < obstacle.maxZ + TRUCK_RADIUS;
-    // Being inside is allowed only in the contact margin; assert not fully through.
-    const through =
-      s.x > obstacle.maxX + TRUCK_RADIUS - 0.01 || s.x < obstacle.minX - TRUCK_RADIUS + 0.01;
-    expect(inside && through).toBe(false);
-    void near;
+    const nearCrate: TruckState = {
+      x: obstacle.maxX + 4,
+      z: (obstacle.minZ + obstacle.maxZ) / 2,
+      heading: Math.PI / 2,
+      speed: 0,
+    };
+    const hitCrate = drive(nearCrate, 0, 1, 3);
+    expect(hitCrate.x).toBeGreaterThanOrEqual(obstacle.maxX + TRUCK_RADIUS - 0.05);
+
+    // 2) Arch post solid: drive along z from inside the road into the inner post.
+    const post = BREWERY_YARD.solids[1]!; // inner start/finish post
+    const nearPost: TruckState = {
+      x: (post.minX + post.maxX) / 2,
+      z: post.maxZ + 4,
+      heading: 0, // forward is -z
+      speed: 0,
+    };
+    const hitPost = drive(nearPost, 0, 1, 3);
+    expect(hitPost.z).toBeGreaterThanOrEqual(post.maxZ + TRUCK_RADIUS - 0.05);
+
+    // 3) Round barrel: drive straight into a barrel center from open grass.
+    const barrel = BREWERY_YARD.barrels[0]!;
+    const nearBarrel: TruckState = {
+      x: barrel.x,
+      z: barrel.z - 5,
+      heading: Math.PI, // forward +z
+      speed: 0,
+    };
+    const hitBarrel = drive(nearBarrel, 0, 1, 3);
+    expect(Math.hypot(hitBarrel.x - barrel.x, hitBarrel.z - barrel.z)).toBeGreaterThanOrEqual(
+      barrel.r + TRUCK_RADIUS - 0.05,
+    );
+
+    // 4) Airborne trucks fly over ground props.
+    let airState: TruckState = {
+      x: obstacle.maxX + 4,
+      z: nearCrate.z,
+      heading: Math.PI / 2,
+      speed: 12,
+    };
+    for (let i = 0; i < 60; i++) {
+      airState = stepTruck(airState, { steer: 0, throttle: 1 }, BREWERY_YARD, DT, {
+        airborne: true,
+      });
+    }
+    expect(airState.x).toBeLessThan(obstacle.minX);
   });
 
   it("keeps the truck inside bounds in every direction", () => {

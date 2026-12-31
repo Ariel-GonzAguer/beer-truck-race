@@ -6,8 +6,14 @@ interface AuthState {
   user: GameUser | null;
   loading: boolean;
   error: string | null;
+  /** True when the last login failed because the email is not verified. */
+  unverified: boolean;
+  /** True after a successful account creation waiting for email verification. */
+  verificationSent: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
+  /** Asks PocketBase to send a fresh verification email. PB answers 204 without revealing whether the email exists. */
+  resendVerification: (email: string) => Promise<void>;
   logout: () => void;
   /** Validates the persisted session on app boot; logs out if it expired. */
   refresh: () => Promise<void>;
@@ -53,35 +59,52 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   loading: false,
   error: null,
+  unverified: false,
+  verificationSent: false,
 
   login: async (email, password) => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, unverified: false });
     try {
       await pb.collection("users").authWithPassword(email, password);
       const me = currentUser();
       if (me) void syncPlayerName(me.id, me.name);
       set({ user: me, loading: false });
-    } catch {
-      set({ error: "Invalid email or password", loading: false });
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      if (status === 403) {
+        set({
+          error: "Your email isn't verified yet. Check your inbox for the verification link.",
+          unverified: true,
+          loading: false,
+        });
+      } else {
+        set({ error: "Invalid email or password", unverified: false, loading: false });
+      }
     }
   },
 
   register: async (email, password, name) => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, unverified: false, verificationSent: false });
     try {
       await pb.collection("users").create({ email, password, passwordConfirm: password, name });
-      await pb.collection("users").authWithPassword(email, password);
-      const me = currentUser();
-      if (me) void syncPlayerName(me.id, me.name);
-      set({ user: me, loading: false });
+      // Verification is required (authRule), so no auto-login: the user must confirm the email first.
+      set({ verificationSent: true, loading: false });
     } catch {
       set({ error: "Could not create the account (email taken or weak password)", loading: false });
     }
   },
 
+  resendVerification: async (email) => {
+    try {
+      await pb.collection("users").requestVerification(email);
+    } catch {
+      // Best effort: PB answers 204 without revealing whether the address exists.
+    }
+  },
+
   logout: () => {
     pb.authStore.clear();
-    set({ user: null, error: null });
+    set({ user: null, error: null, unverified: false, verificationSent: false });
   },
 
   refresh: async () => {

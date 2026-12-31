@@ -2,42 +2,6 @@ import type Phaser from "phaser";
 
 import type { TrackData } from "./track";
 
-/** Finish-line arch: two posts OUTSIDE the road + checkered banner spanning it. */
-export function buildFinishArch(world: Phaser.GameObjects.World3D, track: TrackData): void {
-  const z = track.spawn.z;
-  const left = track.bounds.minX + 2.5;
-  const right = track.bounds.maxX - 2.5;
-  const postH = 6;
-  // Posts (steel).
-  world
-    .addBox(left, postH / 2, z, 0.5, postH, 0.5)
-    .setTint(0x8a9bb0)
-    .setCastShadow(true);
-  world
-    .addBox(right, postH / 2, z, 0.5, postH, 0.5)
-    .setTint(0x8a9bb0)
-    .setCastShadow(true);
-  // Banner: checkered slats across the top (alternating light/dark quads).
-  const span = right - left;
-  const slats = 10;
-  const slatW = span / slats;
-  for (let i = 0; i < slats; i++) {
-    const x = left + slatW * (i + 0.5);
-    const light = i % 2 === 0;
-    const banner = world.addQuad(x, postH - 0.6, z, slatW, 1.2, undefined, undefined);
-    banner.setTint(light ? 0xf5f1e8 : 0x1a1612);
-    banner.setDoubleSided();
-    banner.setLighting(false);
-  }
-  // Amber lamps on top of each post.
-  const lampL = world.addBox(left, postH + 0.35, z, 0.45, 0.45, 0.45);
-  lampL.setTint(0xf5a623).setLighting(false).setGlow(0.6);
-  const lampR = world.addBox(right, postH + 0.35, z, 0.45, 0.45, 0.45);
-  lampR.setTint(0xf5a623).setLighting(false).setGlow(0.6);
-  world.addLight(left, postH + 0.6, z, 8, 0xf5a623, 1.2);
-  world.addLight(right, postH + 0.6, z, 8, 0xf5a623, 1.2);
-}
-
 /** Floodlight towers around the circuit with warm point lights. */
 export function buildLightTowers(world: Phaser.GameObjects.World3D, track: TrackData): void {
   const b = track.bounds;
@@ -66,38 +30,55 @@ export function buildBunting(world: Phaser.GameObjects.World3D, track: TrackData
   const colors = [0xf5a623, 0x7aba6a, 0xd06845, 0xf5f1e8];
   const b = track.bounds;
   const step = 12;
-  // Along north and south walls, inside the track.
+  // Along north and south walls, poles OUTSIDE the drivable bounds so no
+  // decorative pole can ever touch a truck (all props inside stop the truck).
   for (let x = b.minX + 6; x < b.maxX - 4; x += step) {
-    for (const z of [b.minZ + 1.2, b.maxZ - 1.2]) {
+    for (const z of [b.minZ - 0.6, b.maxZ + 0.6]) {
       const flag = world.addQuad(x, 3.4, z, 1.4, 0.9, undefined, undefined);
-      flag.setTint(colors[Math.floor(x / step) % colors.length] ?? 0xf5a623);
+      const ci = ((Math.round(x / step) % colors.length) + colors.length) % colors.length;
+      flag.setTint(colors[ci] ?? 0xf5a623);
       flag.setDoubleSided();
       flag.setLighting(false);
-      // Pole.
+      // Pole outside the walls (z = ±55.6, bounds are ±55).
       world.addBox(x, 1.7, z, 0.08, 3.4, 0.08).setTint(0x8a9bb0);
     }
   }
 }
 
-/** Stacked beer crates replacing the flat obstacle boxes. */
+/**
+ * Stacked beer crates contained strictly inside the solid AABB `o` so what
+ * you see is exactly what blocks the truck (no rotated corners sticking out).
+ *
+ * @example
+ * buildCrateStack(world, { minX: 51, minZ: 22, maxX: 55, maxZ: 26 });
+ */
 export function buildCrateStack(
   world: Phaser.GameObjects.World3D,
   o: { minX: number; minZ: number; maxX: number; maxZ: number },
 ): void {
   const w = o.maxX - o.minX;
+  const d = o.maxZ - o.minZ;
   const cx = (o.minX + o.maxX) / 2;
   const cz = (o.minZ + o.maxZ) / 2;
-  const crate = (x: number, y: number, z: number, size: number) => {
-    const box = world.addBox(x, y + size / 2, z, size, size, size);
-    box.setTexture("tex-crate").setCastShadow(true);
-    return box;
-  };
-  // Base row: two full crates.
-  crate(cx - w / 4, 0, cz, w);
-  crate(cx + w / 4, 0, cz, w);
-  // Second row: one centered, slightly rotated.
-  const top = crate(cx, w, cz, w);
-  top.rotationY = 0.35;
-  // Third: small keg on top.
-  world.addCylinder(cx, w * 2 + 0.45, cz, 0.45, 0.9, "tex-oak", undefined, 12).setTint(0xcfa05a);
+  const h0 = Math.min(w, d) * 0.55;
+  // Base row: two crates side by side filling the exact AABB footprint.
+  const baseA = world.addBox(cx, h0 / 2, o.minZ + d / 4, w, h0, d / 2);
+  const baseB = world.addBox(cx, h0 / 2, o.minZ + (3 * d) / 4, w, h0, d / 2);
+  baseA.setTexture("tex-crate").setCastShadow(true);
+  baseB.setTexture("tex-crate").setCastShadow(true);
+  // Upper crate: smaller, unrotated, centered well inside the footprint.
+  const w1 = w * 0.62;
+  const d1 = d * 0.62;
+  const h1 = h0 * 0.85;
+  world
+    .addBox(cx, h0 + h1 / 2, cz, w1, h1, d1)
+    .setTexture("tex-crate")
+    .setCastShadow(true);
+  // Small keg on top, also strictly inside the AABB footprint.
+  const kr = Math.min(w, d) * 0.16;
+  const kh = kr * 2.2;
+  world
+    .addCylinder(cx, h0 + h1 + kh / 2, cz, kr, kh, "tex-oak", undefined, 12)
+    .setTint(0xcfa05a)
+    .setCastShadow(true);
 }

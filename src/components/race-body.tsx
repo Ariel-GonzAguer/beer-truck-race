@@ -14,6 +14,7 @@ import { RaceCanvas } from "../components/race-canvas";
  * <RaceBody raceId="abc123" />
  */
 export default function RaceBody({ raceId }: { raceId: string }) {
+  const isLocal = raceId === "local";
   const [meta, setMeta] = useState<{
     trackId: string;
     botSeed: number;
@@ -24,6 +25,18 @@ export default function RaceBody({ raceId }: { raceId: string }) {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      if (isLocal) {
+        const params = new URLSearchParams(window.location.search);
+        const rawBots = Number(params.get("bots") ?? "7");
+        const botCount = Number.isFinite(rawBots)
+          ? Math.min(7, Math.max(0, Math.floor(rawBots)))
+          : 7;
+        if (!cancelled) {
+          setMeta({ trackId: "brewery-yard", botSeed: 42, botCount });
+          setMyUserId(pb.authStore.record?.id ?? null);
+        }
+        return;
+      }
       let parsedTrack = "brewery-yard";
       let parsedSeed = 1;
       let parsedCount = 0;
@@ -47,7 +60,7 @@ export default function RaceBody({ raceId }: { raceId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [raceId]);
+  }, [raceId, isLocal]);
 
   if (!meta) {
     return <main className="opacity-70">Loading race…</main>;
@@ -57,7 +70,7 @@ export default function RaceBody({ raceId }: { raceId: string }) {
     <div>
       <RaceCanvas
         trackId={meta.trackId}
-        raceId={raceId}
+        raceId={isLocal ? undefined : raceId}
         botSeed={meta.botSeed}
         botCount={meta.botCount}
         myUserId={myUserId ?? undefined}
