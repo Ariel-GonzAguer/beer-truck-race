@@ -55,14 +55,14 @@ Producción: https://beercarrace.gatorojolab.com (deploy 6b35a178e71150320050b15
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| pnpm typecheck / lint / format:check / test | PASS | 48 tests (powerups 10, bot-driver 9, race-ranking 3, truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify |
-| Lógica power-ups | PASS | Duraciones, reemplazo de slot, expiración, multiplicadores, cono de spray (bug de geometría atrapado por el test y corregido) |
-| Sprites y pickups | PASS | 4 sprites verificados visualmente (lupulo/malta/agua/levadura consistentes); carga via blob 200; pickup real en juego con slot mostrando powerup-lupulo.jpg (screenshot p6-powerup-slot.png) |
-| Perfil | PASS | /profile con Morita: Races 2, Podiums 2, Best 95.5s, lista de carreras con fecha (screenshot p6-profile.png); header con link |
-| Deploy prod | PASS | beercarrace.gatorojolab.com/profile responde (pide login sin sesión, como corresponde) |
-| status.js / trace.js | PASS | Phase 6 merged, 5/5 VAL PASS, 11/11 tasks, 6/6 checks |
+| Check                                       | Result | Evidence                                                                                                                                                                                     |
+| ------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pnpm typecheck / lint / format:check / test | PASS   | 48 tests (powerups 10, bot-driver 9, race-ranking 3, truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify                                         |
+| Lógica power-ups                            | PASS   | Duraciones, reemplazo de slot, expiración, multiplicadores, cono de spray (bug de geometría atrapado por el test y corregido)                                                                |
+| Sprites y pickups                           | PASS   | 4 sprites verificados visualmente (lupulo/malta/agua/levadura consistentes); carga via blob 200; pickup real en juego con slot mostrando powerup-lupulo.jpg (screenshot p6-powerup-slot.png) |
+| Perfil                                      | PASS   | /profile con Morita: Races 2, Podiums 2, Best 95.5s, lista de carreras con fecha (screenshot p6-profile.png); header con link                                                                |
+| Deploy prod                                 | PASS   | beercarrace.gatorojolab.com/profile responde (pide login sin sesión, como corresponde)                                                                                                       |
+| status.js / trace.js                        | PASS   | Phase 6 merged, 5/5 VAL PASS, 11/11 tasks, 6/6 checks                                                                                                                                        |
 
 ## Next steps
 

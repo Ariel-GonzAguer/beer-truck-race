@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#1a1612"/>
+  <!-- Barril: cuerpo -->
+  <rect x="9" y="7" width="14" height="18" rx="4" fill="#f5a623"/>
+  <!-- Aros del barril -->
+  <rect x="9" y="11" width="14" height="2.5" fill="#1a1612" opacity="0.55"/>
+  <rect x="9" y="18.5" width="14" height="2.5" fill="#1a1612" opacity="0.55"/>
+  <!-- Tap -->
+  <circle cx="16" cy="28" r="2.6" fill="#f5f1e8"/>
+</svg>

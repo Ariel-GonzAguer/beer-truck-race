@@ -139,7 +139,10 @@ export default function LobbyPage() {
     return (
       <main className="flex flex-col items-center gap-3">
         <p>Sign in to see the lobby.</p>
-        <a href="/login" className="rounded bg-amber-400 px-4 py-2 font-semibold text-black">
+        <a
+          href="/login"
+          className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)]"
+        >
           Log in
         </a>
       </main>
@@ -148,10 +151,14 @@ export default function LobbyPage() {
 
   return (
     <main className="flex w-full flex-col gap-6">
-      <h1 className="text-xl font-black">Lobby</h1>
+      <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
+        Taproom lobby
+      </h1>
 
-      <section className="flex flex-col gap-3 rounded-xl bg-black/40 p-4">
-        <h2 className="font-bold">Create room</h2>
+      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Create room
+        </h2>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Name
@@ -161,7 +168,7 @@ export default function LobbyPage() {
               minLength={2}
               maxLength={60}
               required
-              className="rounded bg-black/40 px-3 py-2"
+              className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
@@ -169,7 +176,7 @@ export default function LobbyPage() {
             <select
               value={maxPlayers}
               onChange={(e) => setMaxPlayers(Number(e.target.value))}
-              className="rounded bg-black/40 px-3 py-2"
+              className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
             >
               {[2, 3, 4, 5, 6, 7, 8].map((n) => (
                 <option key={n} value={n}>
@@ -190,15 +197,17 @@ export default function LobbyPage() {
             type="button"
             onClick={() => void onCreate()}
             disabled={busy || name.trim().length < 2}
-            className="rounded bg-amber-400 px-4 py-2 font-semibold text-black disabled:opacity-50"
+            className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
           >
             Create
           </button>
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-xl bg-black/40 p-4">
-        <h2 className="font-bold">Join by code</h2>
+      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Join by code
+        </h2>
         <div className="flex items-end gap-3">
           <label className="flex flex-col gap-1 text-sm">
             Room code
@@ -207,14 +216,14 @@ export default function LobbyPage() {
               onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
               maxLength={6}
               placeholder="K7T2XW"
-              className="w-40 rounded bg-black/40 px-3 py-2 font-mono tracking-widest"
+              className="w-40 rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 font-mono uppercase tracking-widest text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
             />
           </label>
           <button
             type="button"
             onClick={() => void onJoinByCode()}
             disabled={busy}
-            className="rounded bg-amber-400 px-4 py-2 font-semibold text-black disabled:opacity-50"
+            className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
           >
             Join
           </button>
@@ -222,18 +231,20 @@ export default function LobbyPage() {
       </section>
 
       {(actionError || error) && (
-        <p role="alert" className="text-sm text-red-300" data-testid="lobby-error">
+        <p role="alert" className="text-sm text-[var(--brewpub-danger)]" data-testid="lobby-error">
           {actionError ?? error}
         </p>
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-bold">Open rooms</h2>
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Open rooms
+        </h2>
         <ul className="flex flex-col gap-2 text-sm" data-testid="room-list">
           {rooms.map((room) => (
             <li
               key={room.id}
-              className="flex items-center justify-between rounded-lg bg-black/40 px-4 py-2"
+              className="flex items-center justify-between rounded-lg border-b border-[var(--brewpub-steel-dim)] bg-transparent px-4 py-3"
               data-testid="room-row"
             >
               <span>
@@ -247,7 +258,7 @@ export default function LobbyPage() {
                 type="button"
                 onClick={() => void onJoin(room)}
                 disabled={busy}
-                className="rounded bg-amber-400 px-3 py-1.5 font-semibold text-black disabled:opacity-50"
+                className="rounded-lg bg-[var(--brewpub-amber)] px-3 py-1.5 font-bold uppercase text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
               >
                 Join
               </button>

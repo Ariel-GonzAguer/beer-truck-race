@@ -77,7 +77,7 @@ export function RealtimeDemo() {
 
   if (!user) {
     return (
-      <p className="text-sm opacity-70">
+      <p className="text-sm text-[var(--brewpub-chalk-dim)]">
         <a href="/login" className="underline">
           Sign in
         </a>{" "}
@@ -87,10 +87,15 @@ export function RealtimeDemo() {
   }
 
   return (
-    <section className="flex w-full max-w-[800px] flex-col gap-2 rounded-xl bg-black/40 p-4">
+    <section className="flex w-full max-w-[800px] flex-col gap-2 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
       <div className="flex items-center justify-between">
-        <h2 className="font-bold">Rooms (realtime)</h2>
-        <span data-testid="realtime-status" className="text-xs uppercase tracking-wide opacity-80">
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Rooms (realtime)
+        </h2>
+        <span
+          data-testid="realtime-status"
+          className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]"
+        >
           {status}
         </span>
       </div>
@@ -105,7 +110,7 @@ export function RealtimeDemo() {
       <button
         type="button"
         onClick={createDemoRoom}
-        className="self-start rounded bg-amber-400 px-3 py-1.5 text-sm font-semibold text-black"
+        className="self-start rounded-lg bg-[var(--brewpub-amber)] px-3 py-1.5 text-sm font-bold uppercase text-[var(--brewpub-ground)]"
       >
         Create demo room
       </button>

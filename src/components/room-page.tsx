@@ -224,15 +224,21 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     <main className="flex w-full flex-col gap-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-black">{room.name}</h1>
+          <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
+            {room.name}
+          </h1>
           <p className="text-sm opacity-70">
             {seats.length}/{room.maxPlayers} players Â· code{" "}
-            <span className="font-mono tracking-widest" data-testid="room-code">
+            <span className="chalk chalk-write text-2xl tracking-wide" data-testid="room-code">
               {room.code ?? "â€”"}
             </span>
           </p>
         </div>
-        <button type="button" onClick={() => void onLeave()} className="text-sm underline">
+        <button
+          type="button"
+          onClick={() => void onLeave()}
+          className="text-sm text-[var(--brewpub-steel)] underline underline-offset-4 hover:text-[var(--brewpub-chalk)]"
+        >
           {isHost ? "Close & leave" : "Leave"}
         </button>
       </div>
@@ -243,18 +249,24 @@ export default function RoomPage({ roomId }: { roomId: string }) {
         </p>
       )}
 
-      <section className="flex flex-col gap-2 rounded-xl bg-black/40 p-4">
-        <h2 className="font-bold">Players</h2>
+      <section className="flex flex-col gap-2 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5">
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Players
+        </h2>
         <ul className="flex flex-col gap-1 text-sm" data-testid="seat-list">
           {seats.map((seat) => (
-            <li key={seat.id} className="flex items-center justify-between" data-testid="seat-row">
+            <li
+              key={seat.id}
+              className="flex items-center justify-between border-b border-[var(--brewpub-steel-dim)] py-1.5"
+              data-testid="seat-row"
+            >
               <span>
                 {seat.name}
                 {seat.userId === room.owner && <span className="opacity-60"> (host)</span>}
               </span>
               <span
                 data-testid="seat-ready"
-                className={seat.ready ? "text-green-400" : "opacity-50"}
+                className={`chalk text-xl ${seat.ready ? "text-[var(--brewpub-win)]" : "opacity-40"}`}
               >
                 {seat.ready ? "ready" : "not ready"}
               </span>
@@ -267,7 +279,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
         <button
           type="button"
           onClick={() => void toggleReady()}
-          className="self-start rounded bg-amber-400 px-4 py-2 font-semibold text-black"
+          className="self-start rounded-lg bg-[var(--brewpub-amber)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5"
           data-testid="ready-toggle"
         >
           {seats.find((s) => s.userId === myUserId)?.ready ? "Set not ready" : "Set ready"}
@@ -280,7 +292,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
             type="button"
             onClick={() => void onStartRace()}
             disabled={seats.length < 2}
-            className="rounded bg-green-500 px-4 py-2 font-semibold text-black disabled:opacity-40"
+            className="rounded-lg bg-[var(--brewpub-win)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0"
             data-testid="start-race"
           >
             Start race
@@ -288,7 +300,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
           <button
             type="button"
             onClick={() => void onCloseRoom()}
-            className="rounded bg-red-500/80 px-4 py-2 font-semibold text-black"
+            className="rounded-lg bg-[var(--brewpub-danger)] px-5 py-2.5 font-bold uppercase tracking-wide text-[var(--brewpub-ground)]"
           >
             Close room
           </button>

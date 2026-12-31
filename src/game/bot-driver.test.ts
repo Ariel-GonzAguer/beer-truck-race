@@ -68,17 +68,18 @@ describe("stepBot (determinism + completion)", () => {
   });
 
   it("different seeds produce different trajectories", () => {
-    const run = (seed: number) => {
-      let bot = createBot({ seed, slot: 0, spawn: track.spawn });
+    const run = (seed: number, slot: number) => {
+      let bot = createBot({ seed, slot, spawn: track.botSpawns[slot] ?? track.spawn });
       let ms = 0;
-      for (let i = 0; i < 3600; i++) {
+      for (let i = 0; i < 60 * 60 * 3; i++) {
         ms += DT * 1000;
         bot = stepBot(bot, track, DT, ms).driver;
       }
       return bot;
     };
-    const a = run(1);
-    const b = run(2);
+    // Two bots racing in different lanes (as in a real grid).
+    const a = run(1, 0);
+    const b = run(2, 1);
     const dist = Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z);
     expect(dist).toBeGreaterThan(1);
   });

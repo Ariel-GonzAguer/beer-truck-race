@@ -99,48 +99,63 @@ export default function ProfilePage() {
 
   return (
     <main className="flex w-full flex-col gap-6">
-      <h1 className="text-xl font-black">Driver profile</h1>
+      <h1 className="text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
+        Driver profile
+      </h1>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="profile-stats">
-        <div className="rounded-xl bg-black/40 p-4 text-center">
-          <div className="text-2xl font-black" data-testid="stat-races">
+      <section
+        className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-5 sm:grid-cols-4"
+        data-testid="profile-stats"
+      >
+        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
+          <div className="chalk chalk-write text-4xl" data-testid="stat-races">
             {data.races}
           </div>
-          <div className="text-xs uppercase tracking-wide opacity-70">Races</div>
+          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+            Races
+          </div>
         </div>
-        <div className="rounded-xl bg-black/40 p-4 text-center">
-          <div className="text-2xl font-black" data-testid="stat-wins">
+        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
+          <div className="chalk chalk-write text-4xl" data-testid="stat-wins">
             {data.wins}
           </div>
-          <div className="text-xs uppercase tracking-wide opacity-70">Wins</div>
+          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+            Wins
+          </div>
         </div>
-        <div className="rounded-xl bg-black/40 p-4 text-center">
-          <div className="text-2xl font-black" data-testid="stat-podiums">
+        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
+          <div className="chalk chalk-write text-4xl" data-testid="stat-podiums">
             {data.podiums}
           </div>
-          <div className="text-xs uppercase tracking-wide opacity-70">Podiums</div>
+          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+            Podiums
+          </div>
         </div>
-        <div className="rounded-xl bg-black/40 p-4 text-center">
-          <div className="text-2xl font-black" data-testid="stat-best">
+        <div className="rounded-xl bg-[var(--brewpub-ground-sink)] p-4 text-center">
+          <div className="chalk chalk-write text-4xl" data-testid="stat-best">
             {data.bestTimeMs > 0 ? `${(data.bestTimeMs / 1000).toFixed(1)}s` : "—"}
           </div>
-          <div className="text-xs uppercase tracking-wide opacity-70">Best time</div>
+          <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+            Best time
+          </div>
         </div>
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-bold">Last races</h2>
+        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">
+          Last races
+        </h2>
         <ul className="flex flex-col gap-1 text-sm" data-testid="profile-results">
           {data.results.map((r) => (
             <li
               key={r.id}
-              className="flex items-center justify-between rounded-lg bg-black/40 px-4 py-2"
+              className="flex items-center justify-between rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] px-4 py-2.5"
             >
               <span>
                 Position <strong>{r.position}</strong>
               </span>
-              <span className="opacity-80">{(r.timeMs / 1000).toFixed(2)}s</span>
-              <span className="opacity-60">{r.created.slice(0, 10)}</span>
+              <span className="chalk text-xl">{(r.timeMs / 1000).toFixed(2)}s</span>
+              <span className="text-xs text-[var(--brewpub-steel)]">{r.created.slice(0, 10)}</span>
             </li>
           ))}
           {data.results.length === 0 && <li className="opacity-60">No races yet. Go race!</li>}

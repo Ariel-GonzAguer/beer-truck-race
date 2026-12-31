@@ -5,8 +5,8 @@ import { useState, type FormEvent } from "react";
 import { useAuthStore } from "../stores/use-auth-store";
 
 /**
- * Login / register form. Single form with a mode toggle; errors from the
- * backend are shown inline.
+ * Login / register form styled as the taproom door: one dark card, chalk
+ * heading, amber actions. Errors name the problem and the recovery.
  *
  * @example
  * <LoginForm />
@@ -36,12 +36,11 @@ export function LoginForm() {
   if (user) {
     return (
       <section className="flex flex-col items-center gap-4">
-        <h1 className="text-2xl font-black">Signed in</h1>
-        <p data-testid="user-name">{user.name}</p>
+        <p className="chalk text-3xl chalk-write">Welcome back, {user.name}</p>
         <button
           type="button"
           onClick={logout}
-          className="rounded bg-amber-400 px-4 py-2 font-semibold text-black"
+          className="rounded bg-[var(--brewpub-amber)] px-5 py-2.5 font-semibold text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5"
         >
           Log out
         </button>
@@ -50,64 +49,73 @@ export function LoginForm() {
   }
 
   return (
-    <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-black">Beer Truck Race</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+    <section className="flex w-full max-w-sm flex-col gap-5 rounded-2xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] p-6">
+      <h1 className="text-center text-2xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)]">
+        {mode === "login" ? "Enter the taproom" : "Join the crew"}
+      </h1>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {mode === "register" && (
-          <label className="flex flex-col gap-1 text-sm">
-            Driver name
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-[var(--brewpub-steel)]">Driver name</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
               minLength={2}
-              className="rounded bg-black/40 px-3 py-2"
+              className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] placeholder:text-[var(--brewpub-steel-dim)] focus:border-[var(--brewpub-amber)] focus:outline-none"
+              placeholder="Herrera"
             />
           </label>
         )}
-        <label className="flex flex-col gap-1 text-sm">
-          Email
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-[var(--brewpub-steel)]">Email</span>
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="rounded bg-black/40 px-3 py-2"
+            autoComplete="email"
+            className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] focus:border-[var(--brewpub-amber)] focus:outline-none"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Password
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-[var(--brewpub-steel)]">Password</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             minLength={8}
-            className="rounded bg-black/40 px-3 py-2"
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            className="rounded-lg border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-sink)] px-3 py-2.5 text-[var(--brewpub-chalk)] focus:border-[var(--brewpub-amber)] focus:outline-none"
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-red-300" data-testid="auth-error">
+          <p role="alert" className="text-sm text-[var(--brewpub-danger)]" data-testid="auth-error">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={loading}
-          className="rounded bg-amber-400 px-4 py-2 font-semibold text-black disabled:opacity-50"
+          className="rounded-lg bg-[var(--brewpub-amber)] px-4 py-3 font-bold uppercase tracking-wide text-[var(--brewpub-ground)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
         >
-          {loading ? "Working…" : mode === "login" ? "Log in" : "Create account"}
+          {loading ? "Pouring…" : mode === "login" ? "Log in" : "Create account"}
         </button>
       </form>
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex items-center justify-between text-sm text-[var(--brewpub-steel)]">
         <button
           type="button"
           onClick={() => setMode(mode === "login" ? "register" : "login")}
-          className="underline opacity-80"
+          className="underline underline-offset-4 hover:text-[var(--brewpub-chalk)]"
         >
-          {mode === "login" ? "No account? Create one" : "Have an account? Log in"}
+          {mode === "login" ? "No account? Join" : "Have an account? Enter"}
         </button>
-        <button type="button" onClick={() => void refresh()} className="underline opacity-80">
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          className="hover:text-[var(--brewpub-chalk)]"
+        >
           Refresh session
         </button>
       </div>

@@ -50,11 +50,12 @@ export const BREWERY_YARD: TrackData = {
     { x: 0, z: 32 },
     { x: -45, z: 0 },
   ],
-  spawn: { x: 0, z: -30, heading: -Math.PI / 2 },
+  // Spawn sits on the south asphalt straight (z=-36, ROAD_W centered there).
+  spawn: { x: 0, z: -36, heading: -Math.PI / 2 },
   botSpawns: [
-    { x: 3, z: -26, heading: -Math.PI / 2 },
-    { x: -3, z: -26, heading: -Math.PI / 2 },
-    { x: 6, z: -22, heading: -Math.PI / 2 },
+    { x: 3, z: -34, heading: -Math.PI / 2 },
+    { x: -3, z: -38, heading: -Math.PI / 2 },
+    { x: 6, z: -38, heading: -Math.PI / 2 },
   ],
 };
 

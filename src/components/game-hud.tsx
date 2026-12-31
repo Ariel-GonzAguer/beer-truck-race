@@ -14,7 +14,7 @@ export function GameHud() {
   const reset = useGameStore((s) => s.reset);
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-black/40 px-4 py-2 text-sm">
+    <div className="flex items-center gap-4 rounded-xl border border-[var(--brewpub-steel-dim)] bg-[var(--brewpub-ground-raise)] px-4 py-2.5 text-sm">
       <span>
         Speed: <strong data-testid="speed">{speed}</strong>
       </span>
@@ -24,7 +24,7 @@ export function GameHud() {
       <button
         type="button"
         onClick={reset}
-        className="rounded bg-amber-400 px-2 py-1 font-semibold text-black"
+        className="rounded-lg bg-[var(--brewpub-amber)] px-3 py-1.5 font-bold uppercase text-[var(--brewpub-ground)]"
       >
         Reset
       </button>

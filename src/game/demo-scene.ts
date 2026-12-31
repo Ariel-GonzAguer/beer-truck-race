@@ -1,4 +1,4 @@
-﻿import Phaser from "phaser";
+import Phaser from "phaser";
 
 import { useGameStore } from "../stores/use-game-store";
 
@@ -34,10 +34,11 @@ export class DemoScene extends Phaser.Scene {
     const { width, height } = this.scale;
 
     this.world = this.add.world3D(width / 2, height / 2, width, height);
-    this.world.setAmbientColor(0x3a3a50);
-    this.world.setDirectionalLight(-0.5, -1, -0.35, 0xfff0d8, 1.1);
-    this.world.setBackgroundColor(0x2a3550);
-    this.world.setFog(0x2a3550, 40, 120);
+    // Brewpub nocturno: warm taproom light over the yard.
+    this.world.setAmbientColor(0x4a3d2a);
+    this.world.setDirectionalLight(-0.5, -1, -0.35, 0xffd9a0, 1.15);
+    this.world.setBackgroundColor(0x1f1a12);
+    this.world.setFog(0x241c10, 40, 120);
 
     // Ground: a wide green-dark yard.
     this.world.addPlane(0, 0, 0, 120, 120).setTint(0x3e5a3e);
@@ -224,7 +225,7 @@ export function createGame(parent: HTMLElement): Phaser.Game {
     parent,
     width: 800,
     height: 600,
-    backgroundColor: "#2a3550",
+    backgroundColor: "#1f1a12",
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

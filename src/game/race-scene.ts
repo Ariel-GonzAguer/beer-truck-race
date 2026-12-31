@@ -117,6 +117,24 @@ export class RaceScene extends Phaser.Scene {
     this.myUserId = data.myUserId ?? pb.authStore.record?.id ?? null;
   }
 
+  preload(): void {
+    // World textures (tileable, generated with nano banana).
+    if (!this.textures.exists("tex-grass"))
+      this.load.image("tex-grass", "/sprites/ground-grass.jpg");
+    if (!this.textures.exists("tex-oak")) this.load.image("tex-oak", "/sprites/barrel-oak.jpg");
+    if (!this.textures.exists("tex-crate")) this.load.image("tex-crate", "/sprites/crate-wood.jpg");
+    if (!this.textures.exists("tex-cab")) this.load.image("tex-cab", "/sprites/truck-cab.jpg");
+    if (!this.textures.exists("tex-asphalt"))
+      this.load.image("tex-asphalt", "/sprites/road-asphalt.jpg");
+    if (!this.textures.exists("tex-finish-light"))
+      this.load.image("tex-finish-light", "/sprites/finish-light.jpg");
+    if (!this.textures.exists("tex-finish-dark"))
+      this.load.image("tex-finish-dark", "/sprites/finish-dark.jpg");
+    if (!this.textures.exists("sky-dusk")) this.load.image("sky-dusk", "/sprites/sky-dusk.jpg");
+    if (!this.textures.exists("hop-sprite"))
+      this.load.image("hop-sprite", "/sprites/powerup-lupulo.jpg");
+  }
+
   create(): void {
     if (this.renderer.type !== Phaser.WEBGL) {
       this.add
@@ -127,49 +145,142 @@ export class RaceScene extends Phaser.Scene {
 
     const { width, height } = this.scale;
     this.world = this.add.world3D(width / 2, height / 2, width, height);
-    this.world.setAmbientColor(0x3a3a50);
-    this.world.setDirectionalLight(-0.5, -1, -0.35, 0xfff0d8, 1.1);
-    this.world.setBackgroundColor(0x2a3550);
-    this.world.setFog(0x2a3550, 50, 160);
+    // Brewpub nocturno: warm taproom light over the yard.
+    this.world.setAmbientColor(0x4a3d2a);
+    this.world.setDirectionalLight(-0.5, -1, -0.35, 0xffd9a0, 1.15);
+    this.world.setFog(0x241c10, 50, 160);
+    // Sky: dusk panorama instead of a flat color.
+    this.world.setSky("sky-dusk");
+    // Shadows from the directional light (8 MB GPU at 1024).
+    this.world.setShadows(60, 1024);
 
-    // Floor spanning the whole circuit.
+    // Floor spanning the whole circuit: textured grass with repeat.
     const b = this.track.bounds;
     const floorW = b.maxX - b.minX;
     const floorD = b.maxZ - b.minZ;
-    this.world
-      .addPlane((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2, floorW, floorD)
-      .setTint(0x3e5a3e);
+    const floor = this.world.addPlane(
+      (b.minX + b.maxX) / 2,
+      0,
+      (b.minZ + b.maxZ) / 2,
+      floorW,
+      floorD,
+    );
+    floor.setTexture("tex-grass").setTextureRepeat(10, 7);
 
-    // Walls: 4 boxes around the bounds.
+    // Race track: an asphalt ring between two rectangular loops, laid as four
+    // long asphalt strips (width ROAD_W) inset from the walls, so the driveable
+    // ring reads as a real circuit and the inner/outer grass as runoff.
+    const ROAD_W = 10; // asphalt width in world units
+    const inset = 4; // asphalt edge distance from the walls
+    const ringOuter = {
+      minX: b.minX + inset,
+      minZ: b.minZ + inset,
+      maxX: b.maxX - inset,
+      maxZ: b.maxZ - inset,
+    };
+    const asphalt = (x: number, z: number, w: number, d: number) => {
+      this.world
+        .addPlane(x, 0.02, z, w, d)
+        .setTexture("tex-asphalt")
+        .setTextureRepeat(Math.max(w / 8, 1), Math.max(d / 8, 1));
+    };
+    // North and south straights.
+    asphalt(
+      (ringOuter.minX + ringOuter.maxX) / 2,
+      ringOuter.minZ,
+      ringOuter.maxX - ringOuter.minX,
+      ROAD_W,
+    );
+    asphalt(
+      (ringOuter.minX + ringOuter.maxX) / 2,
+      ringOuter.maxZ,
+      ringOuter.maxX - ringOuter.minX,
+      ROAD_W,
+    );
+    // East and west straights (connecting the corners).
+    asphalt(
+      ringOuter.minX,
+      (ringOuter.minZ + ringOuter.maxZ) / 2,
+      ROAD_W,
+      ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2,
+    );
+    asphalt(
+      ringOuter.maxX,
+      (ringOuter.minZ + ringOuter.maxZ) / 2,
+      ROAD_W,
+      ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2,
+    );
+
+    // Start/finish line at the spawn edge: a checkered decal strip across the road.
+    const finishZ = this.track.spawn.z;
+    for (let i = 0; i < 8; i++) {
+      const x = ringOuter.minX + 4 + i * ((ringOuter.maxX - ringOuter.minX - 8) / 7);
+      this.world
+        .addQuad(
+          x,
+          0.03,
+          finishZ,
+          (ringOuter.maxX - ringOuter.minX - 8) / 7,
+          2.4,
+          undefined,
+          undefined,
+        )
+        .setTexture(i % 2 === 0 ? "tex-finish-light" : "tex-finish-dark")
+        .setLighting(false);
+    }
+
+    // Walls: textured oak planks.
     const wallH = 1.4;
     const cx = (b.minX + b.maxX) / 2;
     const cz = (b.minZ + b.maxZ) / 2;
-    this.world.addBox(cx, wallH / 2, b.minZ - 0.5, floorW + 2, wallH, 1).setTint(0x6b4a2a);
-    this.world.addBox(cx, wallH / 2, b.maxZ + 0.5, floorW + 2, wallH, 1).setTint(0x6b4a2a);
-    this.world.addBox(b.minX - 0.5, wallH / 2, cz, 1, wallH, floorD + 2).setTint(0x6b4a2a);
-    this.world.addBox(b.maxX + 0.5, wallH / 2, cz, 1, wallH, floorD + 2).setTint(0x6b4a2a);
+    this.world
+      .addBox(cx, wallH / 2, b.minZ - 0.5, floorW + 2, wallH, 1)
+      .setTexture("tex-oak")
+      .setTextureRepeat(floorW / 3, 0.5);
+    this.world
+      .addBox(cx, wallH / 2, b.maxZ + 0.5, floorW + 2, wallH, 1)
+      .setTexture("tex-oak")
+      .setTextureRepeat(floorW / 3, 0.5);
+    this.world
+      .addBox(b.minX - 0.5, wallH / 2, cz, 1, wallH, floorD + 2)
+      .setTexture("tex-oak")
+      .setTextureRepeat(floorD / 3, 0.5);
+    this.world
+      .addBox(b.maxX + 0.5, wallH / 2, cz, 1, wallH, floorD + 2)
+      .setTexture("tex-oak")
+      .setTextureRepeat(floorD / 3, 0.5);
 
-    // Obstacles: crates.
+    // Obstacles: wooden beer crates with plank texture.
     for (const o of this.track.obstacles) {
       const w = o.maxX - o.minX;
       const d = o.maxZ - o.minZ;
+      const h = Math.min(2.2, Math.max(w, d) * 0.6);
       this.world
-        .addBox(
-          (o.minX + o.maxX) / 2,
-          (o.maxZ - o.minZ) / 4 + 0.5,
-          (o.minZ + o.maxZ) / 2,
-          w,
-          d > w ? w : d,
-          d,
-        )
-        .setTint(0xc08040);
+        .addBox((o.minX + o.maxX) / 2, h / 2, (o.minZ + o.maxZ) / 2, w, h, d)
+        .setTexture("tex-crate")
+        .setCastShadow(true);
     }
 
-    // Checkpoints: glowing cones.
+    // Checkpoints: glowing keg lathe + halo cone.
+    // Keg lathe geometry (built once, reused by all 3 checkpoints; createLathe
+    // warns and returns the existing geometry when the key is already in use).
+    this.world.createLathe(
+      "keg-geo",
+      [0, 0, 0.5, 0, 0.62, 0.35, 0.62, 0.7, 0.5, 1.05, 0, 1.05],
+      12,
+    );
     this.track.checkpoints.forEach((cp, i) => {
-      this.world
-        .addCone(cp.x, 1.2, cp.z, 0.8, 2.4, undefined, undefined, 10)
-        .setTint([0xd4c24a, 0x7ad4c2, 0xd47a9a][i % 3] ?? 0xd4c24a);
+      // Keg: lathe barrel with hoops (real beer keg silhouette).
+      const keg = this.world
+        .addMesh(cp.x, 0, cp.z, "keg-geo")
+        .setTexture("tex-oak")
+        .setTint([0xf5a623, 0x7aba6a, 0xd06845][i % 3] ?? 0xf5a623);
+      keg.setCastShadow(true);
+      // Halo ring above (glow marker).
+      const halo = this.world.addCone(cp.x, 3.2, cp.z, 1, 0.5, undefined, undefined, 12);
+      halo.setLighting(false);
+      halo.setTransparent();
+      halo.setAlpha(0.5);
     });
 
     // Power-up pickups at fixed zones (2 per side of the circuit).
@@ -180,21 +291,20 @@ export class RaceScene extends Phaser.Scene {
       { x: 0, z: -20 },
     ];
     const powerupIds: PowerUpId[] = ["lupulo", "malta", "agua", "levadura"];
+    // Preload every power-up sprite up front (loader batches them).
+    for (const id of powerupIds) {
+      const key = POWERUPS[id].sprite.replace("/sprites/", "pu-");
+      if (!this.textures.exists(key)) {
+        this.load.image(key, POWERUPS[id].sprite);
+      }
+    }
+    if (!this.load.isLoading()) this.load.start();
     this.pickups = pickupSpots.map((spot, i) => {
       const id = powerupIds[i % powerupIds.length]!;
       const textureKey = POWERUPS[id].sprite.replace("/sprites/", "pu-");
-      const billboard = this.world.addBillboard(spot.x, 1.2, spot.z, "pu-placeholder");
-      billboard.setSize(2, 2);
-      // Load the sprite async and swap the texture in when ready.
-      if (!this.textures.exists(textureKey)) {
-        this.load.image(textureKey, POWERUPS[id].sprite);
-        this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-          if (this.textures.exists(textureKey)) billboard.setTexture(textureKey);
-        });
-        this.load.start();
-      } else {
-        billboard.setTexture(textureKey);
-      }
+      const billboard = this.world.addBillboard(spot.x, 1.4, spot.z, textureKey);
+      billboard.setSize(2.2, 2.2);
+      billboard.setCastShadow(true);
       return { id, spot, billboard, respawnAt: 0, available: true };
     });
 
@@ -596,13 +706,8 @@ export class RaceScene extends Phaser.Scene {
           .collection("race_states")
           .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
         await pb.collection("race_states").update(existing.id, payload);
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          console.debug(
-            "[race-publish] update failed",
-            JSON.stringify((err as { data?: unknown })?.data ?? {}).slice(0, 200),
-          );
-        }
+      } catch {
+        // dropped frame; the next publish succeeds
       }
     }
   }
@@ -872,7 +977,7 @@ export function createRaceGame(parent: HTMLElement): Phaser.Game {
     parent,
     width: 800,
     height: 600,
-    backgroundColor: "#2a3550",
+    backgroundColor: "#1f1a12",
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

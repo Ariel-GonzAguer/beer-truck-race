@@ -4,18 +4,20 @@ import { RealtimeDemo } from "../components/realtime-demo";
 
 export default function HomePage() {
   return (
-    <main className="flex flex-col items-center gap-4">
-      <h1 className="text-2xl font-black tracking-tight">Beer Truck Race</h1>
-      <p className="text-sm opacity-80">
-        Phase 1 scaffold demo: Phaser scene + Zustand HUD. Drive the truck with the arrow keys; on
-        mobile, tap the canvas and drag.
-      </p>
+    <main className="flex w-full flex-col items-center gap-8">
+      <section className="flex w-full flex-col items-center gap-3 text-center">
+        <h1 className="text-3xl font-bold uppercase tracking-[0.08em] text-[var(--brewpub-chalk)] sm:text-4xl">
+          Beer Truck Race
+        </h1>
+        <p className="max-w-[65ch] text-[15px] leading-relaxed text-[var(--brewpub-chalk-dim)]">
+          Deliver beer. Steal the lead. Drive the truck, grab the hops, spray your rivals and close
+          the last lap first.
+        </p>
+      </section>
+
       <GameHud />
       <GameCanvas />
       <RealtimeDemo />
-      <a href="/login" className="rounded bg-amber-400 px-4 py-2 font-semibold text-black">
-        Player login
-      </a>
     </main>
   );
 }

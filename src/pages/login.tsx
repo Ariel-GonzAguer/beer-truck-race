@@ -2,7 +2,7 @@
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-4 pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
       <LoginForm />
     </main>
   );
