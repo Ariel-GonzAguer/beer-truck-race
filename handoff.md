@@ -32,12 +32,13 @@ Cerrar Phase 8 (`/verify` email + re-send en login + carrera con 1 humano + bots
 ### Files
 
 Rediseño UI (nuevos/modificados, sin commit):
+
 - `src/components/icons.tsx`: NUEVO sistema de 15 iconos SVG stroke 1.75 con JSDoc (Truck, Finish, Garage, Ticket, Drivers, Trophy, Podium, Clock, Wheel, Mail, Check, Alert, Copy, Door, Arrow).
 - `src/styles.css`: reescrito: tokens Brewpub completos, `.card`, `.btn-primary/ghost/danger`, `.field`, `.field-label`, `.section-label`, `.chalk-tag`, `.link-fine`, focus ring, selection, scrollbar, checkbox accent, firma chalk-write.
 - `src/components/site-header.tsx`: sin emoji 🍺; marca con IconTruck, usuario con iniciales, logout con IconDoor.
 - `src/pages/_root.tsx`: `max-w-3xl`, footer discreto.
 - `src/pages/index.tsx`: hero Brewpub + banda de power-ups con copy real (turbo/bomba/charco/crecimiento); CTA `cta-race`.
-- `src/components/login-form.tsx`, `verify-status.tsx`, `lobby-page.tsx`, `room-page.tsx`, `profile-page.tsx`: rediseño completo conservando TODOS los data-testid existentes (auth-error, resend-verification, verification-sent, lobby-error, room-list, room-row, room-code, seat-*, ready-toggle, start-race, start-hint, room-status, profile-stats, stat-*, profile-results, verify-*, header-user, cta-race). Fix de mojibake en room-page (…, ·, —).
+- `src/components/login-form.tsx`, `verify-status.tsx`, `lobby-page.tsx`, `room-page.tsx`, `profile-page.tsx`: rediseño completo conservando TODOS los data-testid existentes (auth-error, resend-verification, verification-sent, lobby-error, room-list, room-row, room-code, seat-_, ready-toggle, start-race, start-hint, room-status, profile-stats, stat-_, profile-results, verify-*, header-user, cta-race). Fix de mojibake en room-page (…, ·, —).
 - `src/game/jump.ts`: FIX de rampas: `insideRamp` ahora orienta el footprint por `dir` (`halfLen` a lo largo del sentido de marcha). Antes las rampas `s`/`n` no detectaban bien ni lanzaban el salto.
 - `src/game/jump.test.ts`: tests nuevos para las 4 direcciones y el salto en rampa vertical.
 - `PRODUCT.md`: copy de power-ups corregido a la spec real.
@@ -51,18 +52,18 @@ Rediseño UI (nuevos/modificados, sin commit):
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm typecheck` + `pnpm lint` + `pnpm format:check` | PASS | todo limpio tras `pnpm format` (2026-12-31) |
-| `pnpm test` | PASS | 9 archivos, 61/61 tests (incluye 2 tests nuevos de rampa s/n) |
-| `pnpm build` | PASS | EXIT=0; chunk race-scene 1.58MB (deuda conocida) |
-| UI pantallas en navegador (1280×800 y 502×788) | PASS | captures en `.impeccable/review/`: p8-ui-home-desktop.png, p8-ui-login-desktop.png, p8-ui-login-mobile.png, p8-ui-home-mobile.png, p8-ui-verify-error.png, p8-ui-verify-bad-token.png; sin overflow X en móvil (scrollW=innerW) |
-| HUD juego local (502×788) | PASS | canvas fullscreen, minimapa pintado (264×264, ~69k px), "Hold & drag on the road to steer" visible |
-| Input táctil → física | PASS | `readInput` devuelve throttle=1 con pointer drag; aceleración 0→18 (max) en 140 frames desde `s.state` fresco; colisiones con muro funcionan |
-| Rampas s/n/e en navegador | PASS | trails: s sube 0.53→2.08 y aterriza en z=40.9; n sube 0.37→2.09 y aterriza en z=-40.3; e sube 0.62→2.31 y aterriza en x=57.3 |
-| `/verify` sin token / token inválido | PASS | estados de error con CTA; snapshot DOM confirma textos |
-| VAL-002 end-to-end (link real) | PARTIAL | endpoint PB correcto; el success con token real queda pendiente de humano (Nightmail oculta el link) |
-| `node .../status.js` + `trace.js` | PASS | state implemented, 21/21 tareas, sin issues de trazabilidad (VALs FAIL hasta validar) |
+| Check                                                | Result  | Evidence                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck` + `pnpm lint` + `pnpm format:check` | PASS    | todo limpio tras `pnpm format` (2026-12-31)                                                                                                                                                                                     |
+| `pnpm test`                                          | PASS    | 9 archivos, 61/61 tests (incluye 2 tests nuevos de rampa s/n)                                                                                                                                                                   |
+| `pnpm build`                                         | PASS    | EXIT=0; chunk race-scene 1.58MB (deuda conocida)                                                                                                                                                                                |
+| UI pantallas en navegador (1280×800 y 502×788)       | PASS    | captures en `.impeccable/review/`: p8-ui-home-desktop.png, p8-ui-login-desktop.png, p8-ui-login-mobile.png, p8-ui-home-mobile.png, p8-ui-verify-error.png, p8-ui-verify-bad-token.png; sin overflow X en móvil (scrollW=innerW) |
+| HUD juego local (502×788)                            | PASS    | canvas fullscreen, minimapa pintado (264×264, ~69k px), "Hold & drag on the road to steer" visible                                                                                                                              |
+| Input táctil → física                                | PASS    | `readInput` devuelve throttle=1 con pointer drag; aceleración 0→18 (max) en 140 frames desde `s.state` fresco; colisiones con muro funcionan                                                                                    |
+| Rampas s/n/e en navegador                            | PASS    | trails: s sube 0.53→2.08 y aterriza en z=40.9; n sube 0.37→2.09 y aterriza en z=-40.3; e sube 0.62→2.31 y aterriza en x=57.3                                                                                                    |
+| `/verify` sin token / token inválido                 | PASS    | estados de error con CTA; snapshot DOM confirma textos                                                                                                                                                                          |
+| VAL-002 end-to-end (link real)                       | PARTIAL | endpoint PB correcto; el success con token real queda pendiente de humano (Nightmail oculta el link)                                                                                                                            |
+| `node .../status.js` + `trace.js`                    | PASS    | state implemented, 21/21 tareas, sin issues de trazabilidad (VALs FAIL hasta validar)                                                                                                                                           |
 
 Nota de depuración útil: al probar con `window.__raceScene`, `stepTruck` retorna un objeto NUEVO por frame: leer `s.state` dentro de la misma evaluate da el snapshot del frame actual; para teleportar hay que REASIGNAR `s.state = {x, z, heading, speed}` (objeto nuevo), no mutarlo.
 
