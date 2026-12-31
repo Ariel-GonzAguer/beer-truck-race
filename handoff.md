@@ -68,13 +68,13 @@ Producción: https://beercarrace.gatorojolab.com (deploy anterior; el de Phase 7
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| pnpm typecheck / lint / format:check / test / build | PASS | 48/48 tests; build exit 0; todo verificado antes del commit 4cf47de |
-| Mundo 3D texturizado | PASS | Screenshots .impeccable/review/race-textured.png, race-track.png, race-track-final.png: pasto tileable, muros roble, caja texturizada, asfalto, cielo atardecer, sombras |
-| Circuito con meta | PASS | race-track-final.png: asfalto en anillo, camión sobre el asfalto, caja de cerveza al borde; línea de meta a cuadros construida en el código (pendiente de verificación visual directa por el ángulo de cámara del spawn) |
-| Identidad UI | PASS | home-desktop.png, home-mobile.png, login.png: carbón/ámbar, Oswald, botón táctil, favicon barril; fuentes Oswald 200 en network |
-| Bots deterministas | PASS | 48/48 tests incl. divergencia entre carriles |
+| Check                                               | Result | Evidence                                                                                                                                                                                                                 |
+| --------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pnpm typecheck / lint / format:check / test / build | PASS   | 48/48 tests; build exit 0; todo verificado antes del commit 4cf47de                                                                                                                                                      |
+| Mundo 3D texturizado                                | PASS   | Screenshots .impeccable/review/race-textured.png, race-track.png, race-track-final.png: pasto tileable, muros roble, caja texturizada, asfalto, cielo atardecer, sombras                                                 |
+| Circuito con meta                                   | PASS   | race-track-final.png: asfalto en anillo, camión sobre el asfalto, caja de cerveza al borde; línea de meta a cuadros construida en el código (pendiente de verificación visual directa por el ángulo de cámara del spawn) |
+| Identidad UI                                        | PASS   | home-desktop.png, home-mobile.png, login.png: carbón/ámbar, Oswald, botón táctil, favicon barril; fuentes Oswald 200 en network                                                                                          |
+| Bots deterministas                                  | PASS   | 48/48 tests incl. divergencia entre carriles                                                                                                                                                                             |
 
 ## Next steps
 

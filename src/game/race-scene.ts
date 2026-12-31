@@ -20,6 +20,7 @@ import {
   type PowerUpId,
 } from "./powerups";
 import { takeRaceSession } from "./race-session";
+import { buildBunting, buildCrateStack, buildFinishArch, buildLightTowers } from "./scenery";
 import { createLapTracker, progressLap, type LapState } from "./lap-tracker";
 import { rankRacers, type RankEntry } from "./race-ranking";
 import { createRemoteTruck, sampleFromState, type RemoteView } from "./remote-truck";
@@ -78,6 +79,7 @@ export class RaceScene extends Phaser.Scene {
   private pointerX = 0;
   private hudAccum = 0;
   private publishAccum = 0;
+  private dust!: Phaser.GameObjects.ParticleEmitter3D;
 
   // Power-ups.
   private pickups!: Array<{
@@ -250,15 +252,9 @@ export class RaceScene extends Phaser.Scene {
       .setTexture("tex-oak")
       .setTextureRepeat(floorD / 3, 0.5);
 
-    // Obstacles: wooden beer crates with plank texture.
+    // Obstacles: stacked beer crates (decorated).
     for (const o of this.track.obstacles) {
-      const w = o.maxX - o.minX;
-      const d = o.maxZ - o.minZ;
-      const h = Math.min(2.2, Math.max(w, d) * 0.6);
-      this.world
-        .addBox((o.minX + o.maxX) / 2, h / 2, (o.minZ + o.maxZ) / 2, w, h, d)
-        .setTexture("tex-crate")
-        .setCastShadow(true);
+      buildCrateStack(this.world, o);
     }
 
     // Checkpoints: glowing keg lathe + halo cone.
@@ -282,6 +278,11 @@ export class RaceScene extends Phaser.Scene {
       halo.setTransparent();
       halo.setAlpha(0.5);
     });
+
+    // Circuit dressing: finish arch, floodlight towers, wall bunting.
+    buildFinishArch(this.world, this.track);
+    buildLightTowers(this.world, this.track);
+    buildBunting(this.world, this.track);
 
     // Power-up pickups at fixed zones (2 per side of the circuit).
     const pickupSpots = [
@@ -338,6 +339,22 @@ export class RaceScene extends Phaser.Scene {
     }
 
     this.world.addLight(0, 20, 0, 120, 0xffd9a0, 0.9);
+
+    // Dust trail behind the player truck (GPU particles, one draw call).
+    this.dust = this.world.addParticles(0, 0.2, 0, "hop-sprite", {
+      frame: undefined,
+      lifespan: { min: 500, max: 900 },
+      frequency: 45,
+      speed: { min: 0.4, max: 1.1 },
+      direction: { x: 0, y: 0, z: 1 },
+      spread: 22,
+      size: { start: 0.35, end: 0.05 },
+      alpha: { start: 0.5, end: 0 },
+      tint: { start: 0xbfa87a, end: 0x8a7a5a },
+      blendMode: "NORMAL",
+      maxParticles: 50,
+    });
+    this.dust.startFollow(this.truck.container, 0, 0, 1.6);
 
     // Input.
     this.keys = this.input.keyboard?.addKeys("W,A,S,D,UP,LEFT,DOWN,RIGHT") as
