@@ -28,6 +28,12 @@ export interface TruckState {
   speed: number;
 }
 
+/** Options for one physics step (power-up modifiers). */
+export interface StepOptions {
+  /** Max-speed multiplier (turbo = 1.5). */
+  maxSpeedMultiplier?: number;
+}
+
 /**
  * Advances the truck state one step (dt seconds) with arcade physics:
  * acceleration, friction, speed-dependent turning and circle-vs-AABB
@@ -42,12 +48,14 @@ export function stepTruck(
   input: TruckInput,
   track: TrackData,
   dt: number,
+  options: StepOptions = {},
 ): TruckState {
   let { speed } = state;
+  const maxSpeed = TRUCK_MAX_SPEED * (options.maxSpeedMultiplier ?? 1);
 
   // Longitudinal forces.
   if (input.throttle > 0) {
-    speed = Math.min(speed + TRUCK_ACCEL * input.throttle * dt, TRUCK_MAX_SPEED);
+    speed = Math.min(speed + TRUCK_ACCEL * input.throttle * dt, maxSpeed);
   } else if (input.throttle < 0) {
     if (speed > 0) {
       speed = Math.max(speed - TRUCK_BRAKE * -input.throttle * dt, 0);

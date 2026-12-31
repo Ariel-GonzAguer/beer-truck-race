@@ -61,15 +61,15 @@ Producción: https://beercarrace.gatorojolab.com (deploy 6b3593976e23b960dc4a1ff
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| pnpm typecheck / lint / format:check / test | PASS | 38 tests (bot-driver 9, race-ranking 3, truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify |
-| Determinismo de bots | PASS | Misma semilla → trayectoria idéntica tras 60 s (1e-6); terminan 3 vueltas < 8 min; dentro de bounds; mulberry32 determinista |
-| Ranking por unidad | PASS | finished/lap/checkpoint/distancia + positionOf (3 tests) |
-| Carrera online 2H+6B | PASS | rooms.started + races(botSeed=965452, botCount=6) por API; ambos navegadores en /race/c9pk7ouqt1wzd8l; race_states publicados (2 rows, x refleja movimiento); Morita veía el camión azul de Herrera interpolado (screenshot p5-online-race.png); ranking en vivo con 6 bots + You + Herrera; Bot 6 terminó (F); desconexión con fade |
-| Resultados y cierre | PASS | race_results (Morita pos 7, time 600000 = timeout), player_stats (races=1); prod: registro + sala + Start deshabilitado con 1 jugador |
-| Deploy prod | PASS | beercarrace.gatorojolab.com con la app completa (deploy 6b3593976e23b960dc4a1ff5) |
-| status.js / trace.js | PASS | Phase 5 merged, 5/5 VAL PASS, 16/16 tasks, 7/7 checks, trace sin gaps |
+| Check                                       | Result | Evidence                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pnpm typecheck / lint / format:check / test | PASS   | 38 tests (bot-driver 9, race-ranking 3, truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify                                                                                                                                                                                              |
+| Determinismo de bots                        | PASS   | Misma semilla → trayectoria idéntica tras 60 s (1e-6); terminan 3 vueltas < 8 min; dentro de bounds; mulberry32 determinista                                                                                                                                                                                                         |
+| Ranking por unidad                          | PASS   | finished/lap/checkpoint/distancia + positionOf (3 tests)                                                                                                                                                                                                                                                                             |
+| Carrera online 2H+6B                        | PASS   | rooms.started + races(botSeed=965452, botCount=6) por API; ambos navegadores en /race/c9pk7ouqt1wzd8l; race_states publicados (2 rows, x refleja movimiento); Morita veía el camión azul de Herrera interpolado (screenshot p5-online-race.png); ranking en vivo con 6 bots + You + Herrera; Bot 6 terminó (F); desconexión con fade |
+| Resultados y cierre                         | PASS   | race_results (Morita pos 7, time 600000 = timeout), player_stats (races=1); prod: registro + sala + Start deshabilitado con 1 jugador                                                                                                                                                                                                |
+| Deploy prod                                 | PASS   | beercarrace.gatorojolab.com con la app completa (deploy 6b3593976e23b960dc4a1ff5)                                                                                                                                                                                                                                                    |
+| status.js / trace.js                        | PASS   | Phase 5 merged, 5/5 VAL PASS, 16/16 tasks, 7/7 checks, trace sin gaps                                                                                                                                                                                                                                                                |
 
 ## Next steps
 

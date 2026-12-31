@@ -12,6 +12,8 @@ import type { getConfig as File_LobbyRoomId_getConfig } from './pages/lobby/room
 // prettier-ignore
 import type { getConfig as File_Login_getConfig } from './pages/login';
 // prettier-ignore
+import type { getConfig as File_Profile_getConfig } from './pages/profile';
+// prettier-ignore
 import type { getConfig as File_RaceRaceId_getConfig } from './pages/race/[raceId]';
 
 // prettier-ignore
@@ -20,6 +22,7 @@ type Page =
 | ({ path: '/lobby' } & GetConfigResponse<typeof File_Lobby_getConfig>)
 | ({ path: '/lobby/room/[id]' } & GetConfigResponse<typeof File_LobbyRoomId_getConfig>)
 | ({ path: '/login' } & GetConfigResponse<typeof File_Login_getConfig>)
+| ({ path: '/profile' } & GetConfigResponse<typeof File_Profile_getConfig>)
 | ({ path: '/race/[raceId]' } & GetConfigResponse<typeof File_RaceRaceId_getConfig>);
 
 // prettier-ignore

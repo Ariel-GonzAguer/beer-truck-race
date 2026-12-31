@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect } from "react";
 import { Link } from "waku";
@@ -29,7 +29,9 @@ export function SiteHeader() {
       </Link>
       {user ? (
         <div className="flex items-center gap-3 text-sm">
-          <span data-testid="header-user">{user.name}</span>
+          <a href="/profile" className="underline" data-testid="header-user">
+            {user.name}
+          </a>
           <button
             type="button"
             onClick={logout}

@@ -4,6 +4,21 @@ import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
 import { createBot, stepBot, type BotDriver } from "./bot-driver";
+import {
+  GROWTH_FACTOR,
+  PICKUP_RADIUS,
+  PICKUP_RESPAWN_MS,
+  POWERUPS,
+  SPRAY_DURATION_MS,
+  SQUASH_MS,
+  inSprayCone,
+  isActive,
+  isGrown,
+  pickup as pickupPowerUp,
+  speedMultiplier,
+  type ActiveEffect,
+  type PowerUpId,
+} from "./powerups";
 import { takeRaceSession } from "./race-session";
 import { createLapTracker, progressLap, type LapState } from "./lap-tracker";
 import { rankRacers, type RankEntry } from "./race-ranking";
@@ -63,6 +78,18 @@ export class RaceScene extends Phaser.Scene {
   private pointerX = 0;
   private hudAccum = 0;
   private publishAccum = 0;
+
+  // Power-ups.
+  private pickups!: Array<{
+    id: PowerUpId;
+    spot: { x: number; z: number };
+    billboard: Phaser.GameObjects.Billboard3D;
+    respawnAt: number;
+    available: boolean;
+  }>;
+  private slot: ActiveEffect | null = null;
+  private squashUntil = 0;
+  private onUsePowerUp: (() => void) | null = null;
 
   // Online mode.
   private raceId: string | null = null;
@@ -145,6 +172,32 @@ export class RaceScene extends Phaser.Scene {
         .setTint([0xd4c24a, 0x7ad4c2, 0xd47a9a][i % 3] ?? 0xd4c24a);
     });
 
+    // Power-up pickups at fixed zones (2 per side of the circuit).
+    const pickupSpots = [
+      { x: -25, z: 0 },
+      { x: 25, z: 0 },
+      { x: 0, z: 20 },
+      { x: 0, z: -20 },
+    ];
+    const powerupIds: PowerUpId[] = ["lupulo", "malta", "agua", "levadura"];
+    this.pickups = pickupSpots.map((spot, i) => {
+      const id = powerupIds[i % powerupIds.length]!;
+      const textureKey = POWERUPS[id].sprite.replace("/sprites/", "pu-");
+      const billboard = this.world.addBillboard(spot.x, 1.2, spot.z, "pu-placeholder");
+      billboard.setSize(2, 2);
+      // Load the sprite async and swap the texture in when ready.
+      if (!this.textures.exists(textureKey)) {
+        this.load.image(textureKey, POWERUPS[id].sprite);
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+          if (this.textures.exists(textureKey)) billboard.setTexture(textureKey);
+        });
+        this.load.start();
+      } else {
+        billboard.setTexture(textureKey);
+      }
+      return { id, spot, billboard, respawnAt: 0, available: true };
+    });
+
     // Player truck on the grid.
     this.truck = buildTruck(
       this.world,
@@ -192,6 +245,13 @@ export class RaceScene extends Phaser.Scene {
       this.pointerX = 0;
     });
 
+    // Use power-up with Space (desktop) or the HUD button (mobile).
+    this.input.keyboard?.on("keydown-SPACE", () => {
+      this.usePowerUp();
+    });
+    this.onUsePowerUp = () => this.usePowerUp();
+    window.addEventListener("btr-use-powerup", this.onUsePowerUp);
+
     this.lapTracker = createLapTracker(this.track);
     this.raceStart = this.time.now;
     this.lapStart = this.time.now;
@@ -204,6 +264,7 @@ export class RaceScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStates?.();
       this.unsubStates = null;
+      if (this.onUsePowerUp) window.removeEventListener("btr-use-powerup", this.onUsePowerUp);
     });
   }
 
@@ -263,22 +324,35 @@ export class RaceScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    if (!this.truck || this.finished === undefined) return;
+    if (!this.truck) return;
     if (this.finished) return;
     const seconds = delta / 1000;
+    const now = time - this.raceStart;
+
+    // Expire the power-up slot.
+    if (this.slot && !isActive(this.slot, now)) {
+      this.slot = null;
+    }
 
     const input = this.readInput();
-    const next = stepTruck(this.state, input, this.track, seconds);
+    const next = stepTruck(this.state, input, this.track, seconds, {
+      maxSpeedMultiplier: speedMultiplier(this.slot, now),
+    });
     this.state = next;
 
-    // Sync the local mesh.
+    // Sync the local mesh (+ growth scale from Levadura).
+    const scale = isGrown(this.slot, now) ? GROWTH_FACTOR : 1;
     this.truck.container.x = next.x;
     this.truck.container.z = next.z;
     this.truck.container.rotationY = next.heading;
+    this.truck.container.setScale(scale, scale, scale);
     const roll = (next.speed * seconds) / 0.35;
     for (const wheel of this.truck.wheels) {
       wheel.rotationX -= roll;
     }
+
+    // Pickups: proximity + respawn.
+    this.stepPickups(next.x, next.z, now);
 
     // Chase camera: lerp behind the truck, clamped height.
     const cam = this.world.camera;
@@ -364,6 +438,9 @@ export class RaceScene extends Phaser.Scene {
 
   private stepBots(time: number, seconds: number): void {
     const elapsedMs = time - this.raceStart;
+    const now = time - this.raceStart;
+    const grown = isGrown(this.slot, now);
+    const reach = 2.5 * GROWTH_FACTOR;
     for (let i = 0; i < this.bots.length; i++) {
       const bot = this.bots[i];
       if (!bot) continue;
@@ -371,6 +448,20 @@ export class RaceScene extends Phaser.Scene {
       this.bots[i] = res.driver;
       const mesh = this.botMeshes[i];
       if (mesh) {
+        if (grown && !res.driver.finished) {
+          const d = Math.hypot(
+            res.driver.state.x - this.state.x,
+            res.driver.state.z - this.state.z,
+          );
+          if (d <= reach) {
+            // Squashed: blue tint until the squash window ends.
+            mesh.container.setTint(0x7ad0ff);
+            const until = this.squashUntil;
+            void this.time.delayedCall(Math.max(SQUASH_MS, until - now) || SQUASH_MS, () =>
+              mesh.container.setTint(0xffffff),
+            );
+          }
+        }
         mesh.container.x = res.driver.state.x;
         mesh.container.z = res.driver.state.z;
         mesh.container.rotationY = res.driver.state.heading;
@@ -687,6 +778,79 @@ export class RaceScene extends Phaser.Scene {
       throttle = 1;
     }
     return { steer, throttle };
+  }
+
+  /** Proximity pickup + respawn for the power-up billboards. */
+  private stepPickups(px: number, pz: number, now: number): void {
+    for (const p of this.pickups) {
+      if (!p.available) {
+        if (now >= p.respawnAt) {
+          p.available = true;
+          p.billboard.setVisible(true);
+        }
+        continue;
+      }
+      const dx = p.spot.x - px;
+      const dz = p.spot.z - pz;
+      if (dx * dx + dz * dz <= PICKUP_RADIUS * PICKUP_RADIUS) {
+        p.available = false;
+        p.respawnAt = now + PICKUP_RESPAWN_MS;
+        p.billboard.setVisible(false);
+        this.slot = pickupPowerUp(this.slot, p.id, now);
+        useRaceStore.getState().setPowerUp(p.id);
+      }
+    }
+  }
+
+  /** Uses the current power-up (Space key or HUD button). */
+  usePowerUp(): void {
+    const now = this.time.now - this.raceStart;
+    if (!this.slot || !isActive(this.slot, now)) return;
+    const id = this.slot.id;
+
+    if (id === "agua") {
+      // Frontal spray: slow down rivals (remotes + bots) inside the cone.
+      const hits: Array<{ mesh: TruckMesh }> = [];
+      for (const [userId, remote] of this.remotes) {
+        const view = remote.sample();
+        if (!view) continue;
+        const mesh = this.remoteMeshes.get(userId);
+        if (!mesh) continue;
+        if (
+          inSprayCone(
+            { x: view.x, z: view.z },
+            { x: this.state.x, z: this.state.z },
+            this.state.heading,
+          )
+        ) {
+          hits.push({ mesh });
+        }
+      }
+      for (let i = 0; i < this.bots.length; i++) {
+        const bot = this.bots[i];
+        const mesh = this.botMeshes[i];
+        if (!bot || !mesh) continue;
+        if (
+          inSprayCone(
+            { x: bot.state.x, z: bot.state.z },
+            { x: this.state.x, z: this.state.z },
+            this.state.heading,
+          )
+        ) {
+          hits.push({ mesh });
+        }
+      }
+      for (const hit of hits) {
+        hit.mesh.container.setTint(0x7ad0ff);
+        void this.time.delayedCall(SPRAY_DURATION_MS, () => hit.mesh.container.setTint(0xffffff));
+      }
+    }
+
+    // Consume the slot (agua is instant; timed ones keep running).
+    if (id === "agua") {
+      this.slot = null;
+      useRaceStore.getState().setPowerUp(null);
+    }
   }
 }
 

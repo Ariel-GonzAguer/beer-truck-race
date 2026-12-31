@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { pb } from "../lib/pb";
+import { POWERUPS } from "../game/powerups";
 import { getTrack } from "../game/track";
 import { useRaceStore } from "../stores/use-race-store";
 
@@ -23,6 +24,7 @@ export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string
   const finished = useRaceStore((s) => s.finished);
   const result = useRaceStore((s) => s.result);
   const ranking = useRaceStore((s) => s.ranking);
+  const powerUp = useRaceStore((s) => s.powerUp);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const track = getTrack(trackId);
 
@@ -138,11 +140,11 @@ export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string
 
   return (
     <div
-      className="pointer-events-none flex w-full items-start justify-between gap-3"
+      className="flex w-full items-start justify-between gap-3"
       style={{ paddingTop: "var(--safe-top)" }}
       data-testid="race-hud"
     >
-      <div className="flex flex-col gap-1 rounded-xl bg-black/60 px-3 py-2 text-sm">
+      <div className="pointer-events-none flex flex-col gap-1 rounded-xl bg-black/60 px-3 py-2 text-sm">
         <span>
           Lap <strong data-testid="hud-lap">{lap}</strong>/3
         </span>
@@ -157,23 +159,51 @@ export function RaceHud({ trackId, raceId }: { trackId?: string; raceId?: string
         </span>
       </div>
       <div className="flex flex-col items-center gap-1">
-        <div className="rounded-xl border-2 border-amber-400/60 bg-black/60 p-2 text-xs">
+        <div className="pointer-events-none rounded-xl border-2 border-amber-400/60 bg-black/60 p-2 text-xs">
           <span className="opacity-80">Power-up</span>
           <div
             className="mt-1 flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-amber-400/60 text-lg"
             data-testid="hud-powerup"
           >
-            ·
+            {powerUp ? (
+              <img
+                src={POWERUPS[powerUp].sprite}
+                alt={POWERUPS[powerUp].name}
+                title={POWERUPS[powerUp].hint}
+                className="h-full w-full rounded-lg object-cover"
+              />
+            ) : (
+              "·"
+            )}
           </div>
         </div>
         <canvas
           ref={canvasRef}
           width={120}
           height={90}
-          className="rounded-lg bg-black/60"
+          className="pointer-events-none rounded-lg bg-black/60"
           data-testid="hud-minimap"
         />
       </div>
+      <div className="pointer-events-none" />
+      {powerUp && (
+        <button
+          type="button"
+          onClick={() => {
+            // Route through the scene: the canvas exposes the game via a custom event.
+            window.dispatchEvent(new CustomEvent("btr-use-powerup"));
+          }}
+          className="pointer-events-auto fixed bottom-6 right-4 z-10 h-20 w-20 rounded-full border-4 border-amber-400/80 bg-black/60 text-3xl"
+          style={{ marginBottom: "var(--safe-bottom)" }}
+          data-testid="hud-use-powerup"
+        >
+          <img
+            src={POWERUPS[powerUp].sprite}
+            alt={POWERUPS[powerUp].name}
+            className="h-full w-full rounded-full object-cover"
+          />
+        </button>
+      )}
     </div>
   );
 }
