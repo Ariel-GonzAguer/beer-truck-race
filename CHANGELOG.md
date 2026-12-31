@@ -2,9 +2,9 @@
 
 <!-- sdd-changelog:last-commit=f02e9644a56a5b16b0ba8b29df1b39e22a5840 -->
 
-## 2026-12-31
+## 2026-12-31 (Phase 7)
 
-- Phase 6 — Power-ups cerveceros y records: 4 power-ups en pista (Lúpulo turbo +50%, Malta escudo, Agua spray que frena rivales, Levadura crece y aplasta) con sprites generados por nano banana, pickups con respawn de 10 s, slot único en el HUD, uso con Espacio/botón táctil, módulo puro `powerups.ts` con 10 tests (geometría del cono de spray corregida por el test). Página de perfil `/profile` con stats agregadas (races/wins/podiums/best time) y últimas 5 carreras, enlazada desde el header. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase6-powerups)
+- Polish de identidad "Brewpub nocturno": paleta carbón/ámbar/tiza/acero, fuentes self-hosted Oswald + Caveat, tematización del navegador (selección, focus, scrollbar, caret), firma animada de escritura a tiza, favicon barril, y rediseño de las 6 pantallas (home con hero y showcase de power-ups, login, lobby, sala, HUD, perfil con stats). Mundo 3D upgradeado: 8 texturas nano banana (pasto tileable, roble, cajas, cab pintada, asfalto, meta a cuadros, cielo atardecer), circuito de asfalto con meta a cuadros, arco de meta con lámparas, decorado con torres de luz y banderines, kegs lathe con halo, dust trail de partículas del camión. Accesibilidad (contraste, focus rings, botón ≥ 44px) y deuda técnica limpia. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-31-phase7-polish)
 
 ## 2026-12-30 (Phase 5)
 
@@ -16,6 +16,7 @@
 
 ## 2026-12-29
 
+- Phase 6 — Power-ups cerveceros y records: 4 power-ups en pista (Lúpulo turbo +50%, Malta escudo, Agua spray que frena rivales, Levadura crece y aplasta) con sprites generados por nano banana, pickups con respawn de 10 s, slot único en el HUD, uso con Espacio/botón táctil, módulo puro `powerups.ts` con 10 tests (geometría del cono de spray corregida por el test). Página de perfil `/profile` con stats agregadas (races/wins/podiums/best time) y últimas 5 carreras, enlazada desde el header. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase6-powerups)
 - Phase 3 — Lobby y salas realtime: lista de salas abiertas en vivo, creación de salas con código de invitación de 6 caracteres (índice único en la VPS), unirse por código con errores claros (no existe, llena, cerrada), sala de espera con JOIN/LEAVE realtime (675 ms), ready toggle persistente y Start race del host que crea el registro de carrera y saca la sala del lobby. Colección pública `player_names` para mostrar nombres entre jugadores. Deploy productivo verificado en https://beercarrace.gatorojolab.com (specs/2026-12-29-phase3-lobby)
 - Phase 1 — Scaffold: proyecto base con Waku 1.0.0-rc.8, TypeScript strict, pnpm, Phaser 4.3 y demo 3D (World3D) de camión cervecero con HUD Zustand, lint/format con oxlint/oxfmt, smoke tests con Vitest y deploy productivo en https://beer-truck-race.netlify.app. (specs/2026-12-29-phase1-scaffold)
 - Constitución del proyecto: mission, tech-stack (Waku + Phaser 4 + Zustand + PocketBase realtime en VPS) y roadmap de 6 fases. (specs/constitution)

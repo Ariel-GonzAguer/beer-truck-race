@@ -20,9 +20,9 @@
 
 - [x] 3.1. Animación de escritura a tiza (CSS, una gramática orquestada).
 - [x] 3.2. Debug logs eliminados, stepPickupsRemote muerto eliminado.
-- [ ] 3.3. A11y: focus rings, contraste, teclado, botón ≥ 44px.
+- [x] 3.3. A11y: focus rings, contraste, teclado, botón ≥ 44px.
 
 ## TASK-004 — Verificación y cierre
 
 - [x] 4.1. Screenshots desktop + mobile de las pantallas clave, contraste verificado.
-- [ ] 4.2. typecheck/lint/test/format/build verdes; deploy productivo; changelog; merge; push.
+- [x] 4.2. typecheck/lint/test/format/build verdes; deploy productivo; changelog; merge; push.
