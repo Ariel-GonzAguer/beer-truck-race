@@ -2,88 +2,104 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-31 00:30
+- Updated (UTC): 2026-12-31 22:35
 - Author: sdd-dl orchestrator (OpenCode), sesión con Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main / f537081 (pusheado a origin)
-- Status: COMPLETE (fases 1-6 merged) — queda solo Phase 7 (polish)
+- Git branch / HEAD: main / 4cf47de (pusheado a origin)
+- Status: IN_PROGRESS (Phase 7 al 80%, validación pendiente)
 
 ## Original objective
 
-Juego de carreras multijugador estilo Mario Kart con temática cervecera (camiones repartidores, power-ups de lúpulo/malta), **en 3D**, con Phaser + Zustand + Waku + oxlint/oxfmt, backend PocketBase en la VPS propia (agente vps-windows), frontend en Netlify, mobile + desktop, imágenes con nano banana, flujo SDD completo.
+Juego de carreras multijugador estilo Mario Kart con temática cervecera (camiones repartidores, power-ups de lúpulo/malta), **en 3D**, con Phaser + Zustand + Waku + oxlint/oxfmt, backend PocketBase en la VPS propia, frontend en Netlify, mobile + desktop, imágenes con nano banana, flujo SDD completo.
 
 ## Current state
 
-Flujo SDD. Constitución en `specs/constitution/` con roadmap de 7 fases. **6 de 7 fases merged.**
+Flujo SDD. **6 de 7 fases merged. Phase 7 (polish) en `implementing` al ~80%: identidad + mundo 3D texturizado hechos, falta validar pantallas restantes, terminar verificación y cerrar la fase.**
 
-- **Phase 1 — Scaffold**: `merged`. Waku + TS + pnpm; demo 3D; oxlint/oxfmt; Vitest; deploy Netlify.
-- **Phase 2 — PocketBase**: `merged` (7/7 VAL). Instancia pb-beer-race (VPS, :8094), colecciones con reglas, auth persistente, realtime (267 ms).
-- **Phase 3 — Lobby**: `merged` (5/5 VAL). Lobby realtime, códigos de 6 chars, sala de espera con seats/ready, Start race, `player_names` pública.
-- **Phase 4 — Carrera core 3D**: `merged` (5/5 VAL). RaceScene World3D, física testeable, vueltas anti-cheat, HUD 10 Hz, flujo sala→carrera→resultados→sala cerrada.
-- **Phase 5 — Sync online + bots**: `merged` (5/5 VAL). race_states 12 Hz, interpolación, bots deterministas, ranking real, race_results/stats.
-- **Phase 6 — Power-ups + records**: `merged` (5/5 VAL, 48 tests). 4 sprites nano banana en public/sprites/, pickups con respawn 10 s, efectos (turbo/escudo/spray/aplasta), slot HUD + botón táctil, módulo powerups.ts, página /profile con stats y últimas 5 carreras.
-- **Phase 7 — Polish de UI**: LA ÚNICA PENDIENTE. Con skill `impeccable` + identidad cervecera completa con nano banana (paleta, tipografía, logo, arte de UI), animaciones, accesibilidad.
+- Phases 1-6: `merged` (ver CHANGELOG.md con el detalle de cada una y su evidencia en specs/).
+- **Phase 7 — Polish Brewpub nocturno** (`specs/2026-12-31-phase7-polish/`, estado `implementing`, 11/15 tareas plan):
+  - ✅ Mundo visual elegido por Ariel vía roll impeccable: **Brewpub nocturno** (carbón `#1a1612` + ámbar `#f5a623` + tiza `#f5f1e8` + acero `#8a9bb0`).
+  - ✅ PRODUCT.md creado (flujo init de impeccable); craft-floor.md cargado; direction en `.impeccable/directions-phase7.md`.
+  - ✅ Fuentes self-hosted: Oswald (display rótulo) + Caveat (tiza) en `public/fonts/`, @font-face en styles.css.
+  - ✅ Tokens CSS (variables brewpub-*) + tematización de selection/focus/scrollbar/caret + firma animación `chalk-write` (clip-path escritura a tiza).
+  - ✅ Favicon SVG propio (barril ámbar) sin 404.
+  - ✅ Pantallas restilizadas: home, shell/header, login ("Enter the taproom"), lobby ("Taproom lobby", pizarra), sala (código en Caveat animado, ready en tiza), HUD carrera (stats en Caveat, minimap circular estilo tap handle con borde ámbar), perfil (números de tiza animados, tickets de carreras), game-hud y realtime-demo.
+  - ✅ Mundo 3D upgradeado con 8 texturas nano banana (ground-grass, barrel-oak, crate-wood, truck-cab, road-asphalt, finish-light/dark, sky-dusk): pasto tileable, muros de roble, cajas texturizadas, cab pintada con detalles (techo, parabrisas, espejos, luces, paragolpes, tapacubos), barril con tapa metálica, kegs lathe en checkpoints con halo, sombras (setShadows), cielo panorama atardecer (setSky), luz cálida de taproom.
+  - ✅ **Circuito de carreras real**: anillo de asfalto (4 strips con repeat denso) entre muros de roble, pasto como runoff, línea de meta a cuadros en el spawn (8 quads claros/oscuros), spawns del track movidos al asfalto (z=-36/-34/-38).
+  - ✅ 48/48 tests; typecheck/lint/format/build verdes; commit 4cf47de pusheado.
+- **Pendiente de Phase 7**: cerrar `implementing` → validar pantallas restantes en juego real (lobby/sala/perfil con sesión), posible ajuste del repeat del asfalto en las 4 strips (aún 1:1 en los lados E/W por el guard de Math.max), completar validation.md (VAL-001..005), changelog, merge final y push. El finish review de impeccable (detect + reviewer) queda como opcional si Ariel quiere el full pass.
 
-Producción: https://beercarrace.gatorojolab.com (deploy 6b35a178e71150320050b15c) · API https://pb-beer-race.gatorojolab.com · Repo https://github.com/Ariel-GonzAguer/beer-truck-race (main f537081).
+Producción: https://beercarrace.gatorojolab.com (deploy anterior; el de Phase 7 no está desplegado aún) · API https://pb-beer-race.gatorojolab.com · Repo https://github.com/Ariel-GonzAguer/beer-truck-race (main 4cf47de).
 
 ## Decisions and constraints
 
-- El juego es **3D** (World3D de Phaser 4, WebGL). CORS de PB: solo beercarrace.gatorojolab.com + localhost:3000.
+- El juego es **3D** (World3D de Phaser 4.3, WebGL). CORS de PB: solo beercarrace.gatorojolab.com + localhost:3000.
 - Instancia PB: **pb-beer-race**. Frontend: **beercarrace.gatorojolab.com**.
 - Auth email+password. Bots deterministas client-side. Multiplayer best-effort.
-- **Phase 7**: skill `impeccable` + nano banana. Deuda a cubrir ahí: favicon 404, chunk Phaser 1.4 MB gzip, debug logs `[race-publish]`/`[race-input]` en race-scene.ts (quitar), stepPickupsRemote muerto (quitar).
+- **Phase 7**: skill `impeccable` (PRODUCT.md + craft floor + roll degradado sin challengers por telemetría off, disclosure hecho a Ariel). Superficies Operate → **code-led** (sin comp round).
+- generate_image de OpenCode: requiere model explícito (`opencode/gemini-nano-banana-2.1`), guarda como .jpg, aspect ratios soportados (2:1 NO; usar 21:9 para panoramas).
 - Deploys: `pnpm deploy:netlify`. `.env` con `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` (gitignored).
 - Gotchas PB: number required trata 0 como blank; autoCancellation(false) para 12 Hz; ids max 15 chars.
-- Gotchas tooling: generate_image necesita model explícito (`opencode/gemini-nano-banana-2.1`) y guarda como .jpg; status.js global filtra "resuelto" en singular (el plural "resueltos" NO matchea por \b); PowerShell rompe corchetes ([System.IO.File] + -LiteralPath); Set-Content UTF8 agrega BOM que rompe state.md.
+- Gotchas tooling: status.js global exige "hallazgo BLOCKING resuelto" en SINGULAR (el plural no matchea \bresuelto\b); PowerShell rompe corchetes ([System.IO.File] + -LiteralPath); Set-Content UTF8 agrega BOM que rompe state.md; event listeners del dev server background mueren por timeout del harness (usar timeout 1800000).
+- Skills Phaser: .agents/skills/phaser4-core + world3d del proyecto (texturas/normal maps/sombras/sky/lathe/extrude).
 
-## Changes made (Phase 6)
+## Changes made (Phase 7, sesión actual)
 
 ### Files
 
-- `public/sprites/powerup-{lupulo,malta,agua,levadura}.jpg`: sprites nano banana consistentes (top-down, outline, fondo verde).
-- `src/game/powerups.ts` (+ 10 tests): definiciones (duraciones, hint), pickup/isActive/tickSlot, speedMultiplier/hasShield/isGrown, inSprayCone (geometría corregida por el test).
-- `src/game/truck-physics.ts`: StepOptions con maxSpeedMultiplier (turbo).
-- `src/game/race-scene.ts`: pickups con billboards + carga async de texturas + respawn, slot único, efectos (turbo/escudo/spray con tint azul/aplastar), Espacio + evento btr-use-powerup del botón HUD.
-- `src/components/race-hud.tsx`: slot con sprite del power-up activo + botón táctil redondo bottom-right (mobile).
-- `src/components/profile-page.tsx` + `src/pages/profile.tsx`: perfil con stats y últimas 5 carreras.
-- `src/components/site-header.tsx`: nombre del jugador como link a /profile.
-- CHANGELOG, roadmap (Phase 6 completa), specs cerradas con evidencia.
+- `PRODUCT.md`: product truth para impeccable.
+- `.impeccable/directions-phase7.md`: 7 direcciones grounded + roll (asignada 6).
+- `src/styles.css`: tokens brewpub, @font-face Oswald/Caveat, selección/focus/scrollbar/caret, firma `chalk-write`.
+- `public/favicon.svg` + link en `_root.tsx`.
+- `public/fonts/*.woff2`: 4 archivos self-hosted.
+- `src/components/{site-header,login-form,lobby-page,room-page,race-hud,profile-page,game-hud,realtime-demo}.tsx`: restyling completo con los tokens.
+- `src/pages/{index,login}.tsx`: composición ajustada.
+- `src/game/race-scene.ts`: mundo texturizado (sky, shadows, asfalto en anillo, meta a cuadros, kegs lathe con halo), preload de 9 texturas, spawns sobre el asfalto (via track.ts).
+- `src/game/truck-builder.ts`: camión detallado (cab texturizada, techo, parabrisas con banda, espejos, paragolpes, luces, barril con tapa, tapacubos).
+- `src/game/demo-scene.ts`: luz cálida de taproom.
+- `src/game/track.ts`: spawns sobre el asfalto del straight sur.
+- `public/sprites/`: 8 texturas del mundo (ground-grass, barrel-oak, crate-wood, truck-cab, road-asphalt, finish-light, finish-dark, sky-dusk).
+- `src/game/bot-driver.test.ts`: test de divergencia entre carriles distintos.
+- `specs/2026-12-31-phase7-polish/`: spec completa (requirements/plan/validation/state).
 
 ### Environment or external systems
 
-- Netlify deploy 6b35a178e71150320050b15c. VPS sin cambios de esquema esta fase (results/stats ya existían). Datos de prueba borrados. GitHub pusheado.
+- GitHub pusheado hasta 4cf47de. Netlify sin deploy nuevo de Phase 7. Datos de prueba de fases previas en 0 en la VPS.
 
 ## Verification
 
-| Check                                       | Result | Evidence                                                                                                                                                                                     |
-| ------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| pnpm typecheck / lint / format:check / test | PASS   | 48 tests (powerups 10, bot-driver 9, race-ranking 3, truck-physics 8, lap-tracker 7, room-code 4, game 3, auth 4); pipeline corrió en deploy:netlify                                         |
-| Lógica power-ups                            | PASS   | Duraciones, reemplazo de slot, expiración, multiplicadores, cono de spray (bug de geometría atrapado por el test y corregido)                                                                |
-| Sprites y pickups                           | PASS   | 4 sprites verificados visualmente (lupulo/malta/agua/levadura consistentes); carga via blob 200; pickup real en juego con slot mostrando powerup-lupulo.jpg (screenshot p6-powerup-slot.png) |
-| Perfil                                      | PASS   | /profile con Morita: Races 2, Podiums 2, Best 95.5s, lista de carreras con fecha (screenshot p6-profile.png); header con link                                                                |
-| Deploy prod                                 | PASS   | beercarrace.gatorojolab.com/profile responde (pide login sin sesión, como corresponde)                                                                                                       |
-| status.js / trace.js                        | PASS   | Phase 6 merged, 5/5 VAL PASS, 11/11 tasks, 6/6 checks                                                                                                                                        |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| pnpm typecheck / lint / format:check / test / build | PASS | 48/48 tests; build exit 0; todo verificado antes del commit 4cf47de |
+| Mundo 3D texturizado | PASS | Screenshots .impeccable/review/race-textured.png, race-track.png, race-track-final.png: pasto tileable, muros roble, caja texturizada, asfalto, cielo atardecer, sombras |
+| Circuito con meta | PASS | race-track-final.png: asfalto en anillo, camión sobre el asfalto, caja de cerveza al borde; línea de meta a cuadros construida en el código (pendiente de verificación visual directa por el ángulo de cámara del spawn) |
+| Identidad UI | PASS | home-desktop.png, home-mobile.png, login.png: carbón/ámbar, Oswald, botón táctil, favicon barril; fuentes Oswald 200 en network |
+| Bots deterministas | PASS | 48/48 tests incl. divergencia entre carriles |
 
 ## Next steps
 
-1. **Phase 7 — Polish de UI e identidad cervecera** (la última): cargar la skill `impeccable`, generar identidad completa con nano banana (paleta cervecera, tipografía, logo, arte de UI), pulir todas las pantallas (login, lobby, sala, carrera, resultados, perfil), animaciones de UI, accesibilidad (teclado, contraste, ARIA), y limpiar deuda: favicon, code-split de Phaser, debug logs, stepPickupsRemote muerto.
-2. Validación: pasada completa mobile + desktop con look final; deploy; changelog; merge.
-3. Opcional post-MVP: CI (GitHub Actions con pnpm lint/test/build), moderación de nombres, matchmaking por cola.
+1. **Cerrar Phase 7** (`specs/2026-12-31-phase7-polish/`):
+   - Verificar en juego (dev): lobby y sala con sesión real, perfil, línea de meta a cuadros visible al girar la cámara, repeat de asfalto denso en los 4 lados del anillo (revisar los strips E/W: `setTextureRepeat(Math.max(w / 8, 1), ...)` deja 1:1 en los lados cortos).
+   - Marcar 4.x del plan, completar `validation.md` (VAL-001..005 con evidencia), pasar state a `merged`, changelog, deploy (`pnpm deploy:netlify`), push.
+2. **Finish review de impeccable** (opcional): `.agents/skills/impeccable/scripts/impeccable detect --json` sobre los targets cambiados + spawn `impeccable-finish-reviewer` con los screenshots de `.impeccable/review/`. Ariel decide si quiere el full pass o cerrar con la evidencia actual.
+3. **DESIGN.md**: documentar el mundo al cierre (documenter de impeccable o a mano) — tokens en styles.css ya son la fuente.
+4. Deuda menor restante: comprimir/resize los sprites .jpg de ~400KB, sin CI.
 
 ## Risks and blockers
 
-- Ninguno bloqueante. Gotchas documentados arriba (PB numbers, generate_image, status.js, PowerShell).
+- Ninguno bloqueante. Gotchas documentados arriba. Nota: el steering sintético de DevTools fue intermitente esta sesión (limitación del dispatch de la herramienta, el drag-steer ya validado en Phase 4); validar el turbo/aplasta con un humano real o al menos confiar en los tests unitarios de powerups.
 
 ## Resume checklist
 
-1. Leer este handoff y `specs/constitution/roadmap.md` (Phase 7 pendiente).
+1. Leer este handoff y `specs/2026-12-31-phase7-polish/` (state.md dice `implementing`).
 2. `git status --porcelain` + `node C:/Users/arieg/.config/opencode/sdd-dl/scripts/status.js`.
-3. Cargar skill impeccable + escribir spec de Phase 7, clarification gate, aprobación de Ariel, implementar.
+3. Arrancar por: verificar pantallas con sesión real → validation.md → merge → deploy → push. Phase 7 es la última del roadmap.
 
 ## References
 
 - Specs cerradas: `specs/2026-12-29-phase{1,2,3}-*/`, `specs/2026-12-30-phase{4,5,6}-*/`
-- Constitución: `specs/constitution/` · CHANGELOG.md con las 6 fases
-- Skills: impeccable (Phase 7), Phaser 4 (.agents/skills del proyecto), pocketbase-multiapp
+- Spec activa: `specs/2026-12-31-phase7-polish/`
+- Constitución: `specs/constitution/` · PRODUCT.md · `.impeccable/directions-phase7.md`
+- Skills: impeccable (C:\Users\arieg\.agents\skills\impeccable), Phaser 4 (.agents/skills del proyecto: phaser4-core, world3d)
 - Admin PB: `ssh gatorojo-vps "sudo pb-admin-vps pb-beer-race <METHOD> <PATH> [JSON|@file]"`
 - Deploy: `pnpm deploy:netlify` · Dev: `pnpm dev` · Typegen: `pnpm exec waku router typegen`
