@@ -52,6 +52,16 @@ Las pantallas del flujo (landing, login, lobby, sala, perfil, /verify y header) 
 - [ ] Todos los `data-testid` existentes se conservan (cta-race, verification-sent, resend-verification, auth-error, lobby-error, room-list, room-row, header-user, room-code, seat-list, seat-row, seat-ready, ready-toggle, start-race, start-hint, room-status, profile-stats, stat-*, profile-results).
 - [ ] Copy de power-ups en landing y PRODUCT.md coincide con la spec real de `src/game/powerups.ts` (turbo/bomba/charco/crecimiento).
 
+### REQ-005 — Correcciones urgentes de gameplay (ampliación 2, 2026-12-31)
+
+Ariel en sesión: control de carro tipo flechas/joystick (como el proyecto adn), los carros deben chocar entre sí y el impactado por malta debe detenerse 0.5s.
+
+**Acceptance criteria**:
+
+- [ ] En móvil el carro se maneja con un joystick virtual (estilo controlador de adn) más el botón de power-up existente; en desktop se mantiene WASD/flechas. El "hold & drag on the road" queda eliminado.
+- [ ] Humano, bots y remotos se separan al solaparse (radio 2 × TRUCK_RADIUS) con bonk suave; nunca se atraviesan.
+- [ ] El rival impactado por una bomba de malta se detiene 0.5s: bots dejan de stepear y tintan; remotos congelan su interpolación; el humano neutraliza input y speed=0 durante la ventana.
+
 ## Assumptions
 
 - Copy en inglés, consistente con el resto de la UI (el idioma global se revisa en la fase de UI).

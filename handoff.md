@@ -14,8 +14,8 @@ Cerrar Phase 8 (`/verify` email + re-send en login + carrera con 1 humano + bots
 
 ## Current state
 
-- Spec activa: `specs/2026-12-31-phase8-email-verification/` con `state.md` en **implemented** (21/21 TASKs de plan completos; `status.js` lo confirma). VAL-001..005 siguen NOT EXECUTED: falta la validación independiente (`/sdd-dl-validator`), luego changelog, merge y deploy.
-- REQ-001 (`/verify`), REQ-002 (login sin verificar + re-send), REQ-003 (grid con bots) y REQ-004 (rediseño UI Brewpub) implementados. El fix de rampas s/n quedó registrado como entrada del Change log (fuera del alcance REQs).
+- Spec activa: `specs/2026-12-31-phase8-email-verification/` con `state.md` en **implemented** (todos los TASKs de plan completos; `status.js` lo confirma). VAL-001..006 siguen NOT EXECUTED: falta la validación independiente (`/sdd-dl-validator`), luego changelog, merge y deploy.
+- REQ-001 (`/verify`), REQ-002 (login sin verificar + re-send), REQ-003 (grid con bots), REQ-004 (rediseño UI Brewpub) y REQ-005 (correcciones urgentes de gameplay: joystick táctil estilo adn, colisiones entre carros, stun de malta 0.5s) implementados. El fix de rampas s/n quedó registrado como entrada del Change log (fuera del alcance REQs).
 - Producción sigue en `70f7bc7` (las 7 fases previas merged). Nada de esta sesión está commiteado.
 - Dev server vivo en background (`pnpm dev`, puerto 3000). Chrome con pestañas en localhost para pruebas.
 

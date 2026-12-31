@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { RaceHud } from "./race-hud";
+import { TouchControls } from "./touch-controls";
 import { setRaceSession } from "../game/race-session";
 import { useRaceStore } from "../stores/use-race-store";
 
@@ -73,6 +74,7 @@ export function RaceCanvas({
           </p>
         </div>
       )}
+      <TouchControls />
       <RaceHud trackId={trackId} raceId={raceId} myUserId={myUserId} />
     </div>
   );

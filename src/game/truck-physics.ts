@@ -12,6 +12,8 @@ export const TRUCK_TURN_RATE = 1.8;
 export const TRUCK_MIN_TURN_SPEED = 0.5;
 /** Collision damp: speed kept after hitting a wall/obstacle. */
 export const TRUCK_COLLISION_KEEP = 0.3;
+/** Collision damp between two trucks (softer than walls, still a bonk). */
+export const TRUCK_PAIR_DAMP = 0.85;
 /** Collision radius of the truck body. */
 export const TRUCK_RADIUS = 1.2;
 
@@ -139,6 +141,33 @@ export function distTo(a: Vec2, b: Vec2): number {
   const dx = a.x - b.x;
   const dz = a.z - b.z;
   return Math.sqrt(dx * dx + dz * dz);
+}
+
+/**
+ * Resolves overlap between two trucks: splits the push along the contact
+ * normal (half to each), damps both speeds, and returns true when they were
+ * touching. Mutates both states in place.
+ *
+ * @example
+ * const bumped = resolveTruckPair(a, b); // separate the two trucks
+ */
+export function resolveTruckPair(a: TruckState, b: TruckState): boolean {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const dist = Math.hypot(dx, dz);
+  const minDist = TRUCK_RADIUS * 2;
+  if (dist >= minDist) return false;
+  const nx = dist > 0 ? dx / dist : 1;
+  const nz = dist > 0 ? dz / dist : 0;
+  // Overlapping on the exact same spot: push along +x to avoid a NaN split.
+  const push = (minDist - dist) / 2;
+  a.x -= nx * push;
+  a.z -= nz * push;
+  b.x += nx * push;
+  b.z += nz * push;
+  a.speed *= TRUCK_PAIR_DAMP;
+  b.speed *= TRUCK_PAIR_DAMP;
+  return true;
 }
 
 /** Default race track accessor re-exported for convenience. */

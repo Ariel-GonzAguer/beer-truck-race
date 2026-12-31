@@ -55,7 +55,8 @@ import {
   type Vec2,
 } from "./track";
 import { buildTruck, fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
-import { stepTruck, type TruckInput, type TruckState } from "./truck-physics";
+import { resolveTruckPair, stepTruck, type TruckInput, type TruckState } from "./truck-physics";
+import { getTouchInput } from "./touch-input";
 
 /** Publish rate for the local truck state (ms). */
 const PUBLISH_MS = 1000 / 12;
@@ -100,8 +101,6 @@ export class RaceScene extends Phaser.Scene {
     "W" | "A" | "S" | "D" | "UP" | "LEFT" | "DOWN" | "RIGHT",
     Phaser.Input.Keyboard.Key
   >;
-  private pointerActive = false;
-  private pointerX = 0;
   private hudAccum = 0;
   private publishAccum = 0;
   private dust!: Phaser.GameObjects.ParticleEmitter3D;
@@ -136,6 +135,10 @@ export class RaceScene extends Phaser.Scene {
   }> = [];
   /** Bot stun windows from malta hits (expiry per bot index). */
   private botStuns: number[] = [];
+  /** Remote player stun windows from malta hits (expiry per user id). */
+  private remoteStuns = new Map<string, number>();
+  /** Local truck stun window (malta hit): input neutralized and forced stop. */
+  private stunUntil = 0;
   private onUsePowerUp: (() => void) | null = null;
 
   // Online mode.
@@ -398,17 +401,6 @@ export class RaceScene extends Phaser.Scene {
     this.keys = this.input.keyboard?.addKeys("W,A,S,D,UP,LEFT,DOWN,RIGHT") as
       | Record<"W" | "A" | "S" | "D" | "UP" | "LEFT" | "DOWN" | "RIGHT", Phaser.Input.Keyboard.Key>
       | undefined;
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
-      this.pointerActive = true;
-      this.pointerX = p.x;
-    });
-    this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
-      if (this.pointerActive) this.pointerX = p.x;
-    });
-    this.input.on(Phaser.Input.Events.POINTER_UP, () => {
-      this.pointerActive = false;
-      this.pointerX = 0;
-    });
 
     // Use power-up with Space (desktop) or the HUD button (mobile).
     this.input.keyboard?.on("keydown-SPACE", () => {
@@ -536,6 +528,33 @@ export class RaceScene extends Phaser.Scene {
     });
     this.state = next;
 
+    // Malta stun: frozen truck (no input, full stop) while the window lasts.
+    if (this.stunUntil > now) {
+      next.speed = 0;
+      tintTruck(this.truck, 0xc78318);
+    } else {
+      tintTruck(this.truck, null);
+    }
+
+    // Trucks must not pass through each other: push apart from bots and
+    // remote players (remotes act as moving solids; they are interpolated).
+    for (const bot of this.bots) {
+      if (!bot || bot.finished) continue;
+      resolveTruckPair(next, bot.state);
+    }
+    for (const [id, remote] of this.remotes) {
+      const view = remote.sample(Date.now());
+      if (!view) continue;
+      const solid = { x: view.x, z: view.z, heading: view.heading, speed: 0 };
+      resolveTruckPair(next, solid);
+      // Half the push goes to the remote visually so they visibly bump too.
+      const mesh = this.remoteMeshes.get(id);
+      if (mesh && (solid.x !== view.x || solid.z !== view.z)) {
+        mesh.container.x = solid.x;
+        mesh.container.z = solid.z;
+      }
+    }
+
     // Sync the local mesh (+ growth scale from Levadura).
     const scale = isGrown(this.effects, now) ? GROWTH_FACTOR : 1;
     this.truck.container.x = next.x;
@@ -643,9 +662,35 @@ export class RaceScene extends Phaser.Scene {
     useGameStore.getState().setSpeed(Math.round(Math.abs(next.speed) * 10));
   }
 
-  /** Steps bots deterministically (skips bots stunned by a malta hit). */
+  /** Steps bots deterministically (skips bots stunned by a malta hit), then
+   * resolves truck-vs-truck collisions so bots never pass through each other
+   * or through the local truck, and syncs meshes. */
   private stepBots(time: number, seconds: number): void {
     const elapsedMs = time - this.raceStart;
+    // Phase 1: step the driving logic for every non-stunned bot.
+    for (let i = 0; i < this.bots.length; i++) {
+      const bot = this.bots[i];
+      if (!bot) continue;
+      const stunnedUntil = this.botStuns[i] ?? 0;
+      if (stunnedUntil > elapsedMs) continue;
+      const jt = this.botJumps[i] ?? createJumpTrack();
+      const res = stepBot(bot, this.track, seconds, elapsedMs, jt.air !== null);
+      this.bots[i] = res.driver;
+    }
+
+    // Phase 2: resolve overlaps (bot vs bot, bot vs local truck).
+    for (let i = 0; i < this.bots.length; i++) {
+      const a = this.bots[i];
+      if (!a || a.finished) continue;
+      for (let j = i + 1; j < this.bots.length; j++) {
+        const b = this.bots[j];
+        if (!b || b.finished) continue;
+        resolveTruckPair(a.state, b.state);
+      }
+      if (this.state && !this.finished) resolveTruckPair(a.state, this.state);
+    }
+
+    // Phase 3: sync meshes (position, heading, jump height, wheels).
     for (let i = 0; i < this.bots.length; i++) {
       const bot = this.bots[i];
       if (!bot) continue;
@@ -658,26 +703,23 @@ export class RaceScene extends Phaser.Scene {
         }
         continue;
       }
-
       const jt = this.botJumps[i] ?? createJumpTrack();
-      const res = stepBot(bot, this.track, seconds, elapsedMs, jt.air !== null);
-      this.bots[i] = res.driver;
       if (mesh) {
         tintTruck(mesh, null);
-        mesh.container.x = res.driver.state.x;
-        mesh.container.z = res.driver.state.z;
-        mesh.container.rotationY = res.driver.state.heading;
+        mesh.container.x = bot.state.x;
+        mesh.container.z = bot.state.z;
+        mesh.container.rotationY = bot.state.heading;
         const jr = stepJumpTrack(
           jt,
           this.track.ramps,
-          res.driver.state.x,
-          res.driver.state.z,
-          res.driver.state.speed,
+          bot.state.x,
+          bot.state.z,
+          bot.state.speed,
           elapsedMs,
         );
         this.botJumps[i] = jr.track;
         mesh.container.y = jr.y;
-        const roll = (res.driver.state.speed * seconds) / 0.35;
+        const roll = (bot.state.speed * seconds) / 0.35;
         for (const wheel of mesh.wheels) {
           wheel.rotationX -= roll;
         }
@@ -686,9 +728,11 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private stepRemotes(): void {
-    const now = Date.now();
+    const nowMs = Date.now();
     for (const [id, remote] of this.remotes) {
-      const view = remote.sample(now);
+      // Stunned by a malta hit: freeze the interpolated view for the window.
+      if ((this.remoteStuns.get(id) ?? 0) > nowMs) continue;
+      const view = remote.sample(nowMs);
       if (!view) continue;
       this.applyRemoteView(id, view);
     }
@@ -1258,19 +1302,20 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
+  /** Keyboard (WASD + arrows), the on-screen joystick (touch), and the malta stun gate. */
   private readInput(): TruckInput {
+    const elapsedMs = this.time.now - this.raceStart;
+    if (this.stunUntil > elapsedMs) return { steer: 0, throttle: 0 };
     let steer = 0;
     let throttle = 0;
     if (this.keys?.A.isDown || this.keys?.LEFT.isDown) steer += 1;
     if (this.keys?.D.isDown || this.keys?.RIGHT.isDown) steer -= 1;
     if (this.keys?.W.isDown || this.keys?.UP.isDown) throttle += 1;
     if (this.keys?.S.isDown || this.keys?.DOWN.isDown) throttle -= 1;
-    if (this.pointerActive) {
-      const mid = this.scale.width / 2;
-      steer = Phaser.Math.Clamp((this.pointerX - mid) / (this.scale.width / 3), -1, 1);
-      throttle = 1;
-    }
-    return { steer, throttle };
+    const touch = getTouchInput();
+    steer += touch.steer;
+    throttle += touch.throttle;
+    return { steer: Phaser.Math.Clamp(steer, -1, 1), throttle: Phaser.Math.Clamp(throttle, -1, 1) };
   }
 
   /** Proximity pickup + respawn for the power-up billboards. */
@@ -1390,6 +1435,16 @@ export class RaceScene extends Phaser.Scene {
           break;
         }
       }
+      if (
+        !hit &&
+        this.state &&
+        !this.finished &&
+        maltaHits(bomb, { x: this.state.x, z: this.state.z })
+      ) {
+        // Another player's bomb (future: bots with power-ups) stuns the local truck.
+        this.stunUntil = now + MALTA_STUN_MS;
+        hit = true;
+      }
       if (!hit) {
         for (const [userId, remote] of this.remotes) {
           const view = remote.sample(Date.now());
@@ -1397,8 +1452,9 @@ export class RaceScene extends Phaser.Scene {
           const mesh = this.remoteMeshes.get(userId);
           if (!mesh) continue;
           if (maltaHits(bomb, { x: view.x, z: view.z })) {
+            this.remoteStuns.set(userId, Date.now() + MALTA_STUN_MS);
             tintTruck(mesh, 0xc78318);
-            void this.time.delayedCall(900, () => tintTruck(mesh, null));
+            void this.time.delayedCall(MALTA_STUN_MS, () => tintTruck(mesh, null));
             hit = true;
             break;
           }

@@ -32,3 +32,12 @@
 - [x] 4.8. `lobby-page.tsx`: split 2 columnas (host/join) + lista de salas full-width con empty state y estado de carga; alerta de error con Alert.
 - [x] 4.9. `room-page.tsx`: header con código chalk copiable (Copy), asientos con avatar de iniciales, pill de ready, hint de grid con Alert, host controls; textos con caracteres correctos (sin mojibake).
 - [x] 4.10. `profile-page.tsx`: banda de stats con iconos (Flag/Trophy/Podium/Clock) y resultados con medallas por posición (win/steel/malt) y fecha; empty state.
+
+## TASK-005 (REQ-005) — Correcciones urgentes de gameplay
+
+- [x] 5.1. `src/game/touch-input.ts`: vector compartido (steer/throttle), `joystickVector` y `isTouchDevice`, mismo patrón que el controlador de adn.
+- [x] 5.2. `src/components/touch-controls.tsx`: joystick con knob (bottom-left, safe-area), montado en `race-canvas.tsx` solo en dispositivos táctiles.
+- [x] 5.3. `race-scene.ts` `readInput`: teclado + vector táctil, y gate de stun; eliminados los handlers de drag en canvas (pointerActive/pointerX).
+- [x] 5.4. `truck-physics.ts` `resolveTruckPair`: separación a lo largo de la normal (radio 2 × TRUCK_RADIUS) con damp 0.85; colisiones humano vs bots/remotos en update y bot vs bot/humano en stepBots.
+- [x] 5.5. Malta: `MALTA_STUN_MS` 1500 → 500; stun del humano (input neutral + speed=0 + tint), renovación de `botStuns` al hit y congelado de interpolación de remotos (`remoteStuns`).
+- [x] 5.6. Hint del HUD móvil actualizado a "Drive with the joystick · Tap the button for power-ups"; 3 tests nuevos de `resolveTruckPair` (64/64).

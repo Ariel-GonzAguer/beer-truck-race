@@ -43,6 +43,11 @@ export interface BotDriver extends LapState {
   lapStartMs: number;
   bestLapMs: number | null;
   totalTimeMs: number;
+  /**
+   * Elapsed ms at which a finished bot parks (pulls off and stops). Cars must
+   * never keep lapping beyond LAPS_TO_FINISH.
+   */
+  stopAtMs: number;
 }
 
 /**
@@ -70,6 +75,7 @@ export function createBot(args: {
     lapStartMs: 0,
     bestLapMs: null,
     totalTimeMs: 0,
+    stopAtMs: 0,
   };
 }
 
@@ -227,9 +233,20 @@ export function stepBot(
   airborne = false,
 ): { driver: BotDriver; lapCompleted: boolean; finished: boolean } {
   if (bot.finished) {
-    // Finished bots keep driving around the circuit so they never freeze as
-    // an obstacle on the finish line; their totalTimeMs stays frozen.
-    const state = stepTruck(bot.state, botInput(bot, track), track, dt, { airborne });
+    if (elapsedMs >= bot.stopAtMs) {
+      // Parked: frozen state. Finished cars never keep lapping beyond
+      // LAPS_TO_FINISH (bug reported by Ariel: extra laps were visible).
+      const parked: BotDriver = { ...bot, state: { ...bot.state, speed: 0 } };
+      return { driver: parked, lapCompleted: false, finished: true };
+    }
+    // Coast away from the finish line towards the infield for a moment so the
+    // gate stays clear, then park. No lap progress in either branch.
+    const toCenter = Math.atan2(bot.state.x, bot.state.z);
+    let err = toCenter - bot.state.heading;
+    while (err > Math.PI) err -= Math.PI * 2;
+    while (err < -Math.PI) err += Math.PI * 2;
+    const steer = Math.max(-1, Math.min(1, err * 2));
+    const state = stepTruck(bot.state, { steer, throttle: 0 }, track, dt, { airborne });
     const moved: BotDriver = { ...bot, state };
     moved.routeIndex = advanceRouteIndex(moved);
     return { driver: moved, lapCompleted: false, finished: true };
@@ -266,6 +283,7 @@ export function stepBot(
     lapStartMs,
     bestLapMs,
     totalTimeMs: elapsedMs,
+    stopAtMs: lapRes.tracker.finished ? elapsedMs + 2000 : bot.stopAtMs,
   };
   next.routeIndex = advanceRouteIndex(next);
 

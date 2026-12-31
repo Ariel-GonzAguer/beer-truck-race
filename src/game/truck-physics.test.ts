@@ -4,7 +4,9 @@ import { BREWERY_YARD, getTrack } from "./track";
 import {
   TRUCK_BRAKE,
   TRUCK_MAX_SPEED,
+  TRUCK_PAIR_DAMP,
   TRUCK_RADIUS,
+  resolveTruckPair,
   stepTruck,
   type TruckState,
 } from "./truck-physics";
@@ -125,5 +127,33 @@ describe("getTrack", () => {
   it("falls back to brewery-yard for unknown ids", () => {
     expect(getTrack("nope")).toBe(BREWERY_YARD);
     expect(getTrack(undefined)).toBe(BREWERY_YARD);
+  });
+});
+
+describe("resolveTruckPair", () => {
+  it("separates overlapping trucks along the contact normal", () => {
+    const a: TruckState = { x: 0, z: 0, heading: 0, speed: 10 };
+    const b: TruckState = { x: 1, z: 0, heading: 0, speed: -10 };
+    expect(resolveTruckPair(a, b)).toBe(true);
+    expect(b.x).toBeCloseTo(1 + (2 * TRUCK_RADIUS - 1) / 2, 5);
+    expect(a.x).toBeCloseTo(-(2 * TRUCK_RADIUS - 1) / 2, 5);
+    expect(a.speed).toBeCloseTo(10 * TRUCK_PAIR_DAMP, 5);
+    expect(b.speed).toBeCloseTo(-10 * TRUCK_PAIR_DAMP, 5);
+  });
+
+  it("leaves apart trucks alone", () => {
+    const a: TruckState = { x: 0, z: 0, heading: 0, speed: 5 };
+    const b: TruckState = { x: 10, z: 0, heading: 0, speed: 5 };
+    expect(resolveTruckPair(a, b)).toBe(false);
+    expect(a.x).toBe(0);
+    expect(b.x).toBe(10);
+  });
+
+  it("handles coincident trucks without NaN", () => {
+    const a: TruckState = { x: 5, z: 5, heading: 0, speed: 0 };
+    const b: TruckState = { x: 5, z: 5, heading: 0, speed: 0 };
+    expect(resolveTruckPair(a, b)).toBe(true);
+    expect(Number.isFinite(a.x)).toBe(true);
+    expect(Number.isFinite(b.x)).toBe(true);
   });
 });

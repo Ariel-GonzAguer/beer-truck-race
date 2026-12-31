@@ -542,7 +542,7 @@ export function RaceHud({
           <span className="font-semibold text-[#f5f1e8]">Space</span> power-up
         </p>
         <p className="rounded-lg bg-black/45 px-2 py-1 text-[10px] text-[#f5f1e8]/80 sm:hidden">
-          Hold &amp; drag on the road to steer
+          Drive with the joystick · Tap the button for power-ups
         </p>
       </div>
 

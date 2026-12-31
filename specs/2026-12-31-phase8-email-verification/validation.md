@@ -28,6 +28,12 @@
 - [ ] Todos los data-testid listados en REQ-004 siguen presentes (grep en los archivos rediseñados).
 - [ ] Copys de power-ups en / y PRODUCT.md coinciden con `powerups.ts` (turbo +50% 3s, bolas de malta, charco hacia atrás, crecimiento x2 4s).
 
+### VAL-006 (REQ-005) — Gameplay urgente verificado
+
+- [ ] Joystick táctil: el vector compartido (steer/throttle) acelera y gira el carro en el navegador (trails).
+- [ ] Colisiones: humano-bot y bot-bot se separan a 2.4 (= 2 × TRUCK_RADIUS) y nunca se atraviesan (trails).
+- [ ] Malta: hit sobre un bot congela su state 0.5s (502ms medidos) con tint; remotos congelan interpolación; humano neutralizado si una bomba lo golpea.
+
 ## Results
 
 | VAL     | Resultado    | Evidencia |

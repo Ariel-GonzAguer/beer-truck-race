@@ -64,7 +64,8 @@ export const MALTA_TTL_MS = 1600;
 /** Malta bomb hit radius against rivals. */
 export const MALTA_HIT_RADIUS = 2.4;
 /** Stun time of a malta hit (the rival stops and spins). */
-export const MALTA_STUN_MS = 1500;
+/** Stun window applied to a rival hit by a malta bomb (Ariel: 0.5s stop). */
+export const MALTA_STUN_MS = 500;
 /** Slippery puddle radius. */
 export const PUDDLE_RADIUS = 4;
 /** Slippery puddle lifetime. */

@@ -150,4 +150,33 @@ describe("stepBot (determinism + completion)", () => {
       expect(bot.finished).toBe(true);
     }
   });
+
+  it("finished bots pull off, park and never keep lapping", () => {
+    let bot = createBot({ seed: 5, slot: 0, spawn: track.spawn });
+    let ms = 0;
+    let steps = 0;
+    while (!bot.finished && steps < 60 * 60 * 15) {
+      ms += DT * 1000;
+      bot = stepBot(bot, track, DT, ms).driver;
+      steps++;
+    }
+    expect(bot.finished).toBe(true);
+    expect(bot.lap).toBe(3);
+    // Coast window: allowed to keep rolling (no input), lap stays frozen.
+    while (ms < bot.stopAtMs) {
+      ms += DT * 1000;
+      bot = stepBot(bot, track, DT, ms).driver;
+      expect(bot.lap).toBe(3);
+    }
+    // Parked: frozen state forever, speed forced to 0.
+    const parkedSpot = { x: bot.state.x, z: bot.state.z };
+    for (let i = 0; i < 60 * 30; i++) {
+      ms += DT * 1000;
+      bot = stepBot(bot, track, DT, ms).driver;
+      expect(bot.state.speed).toBe(0);
+      expect(bot.lap).toBe(3);
+      expect(bot.state.x).toBeCloseTo(parkedSpot.x, 9);
+      expect(bot.state.z).toBeCloseTo(parkedSpot.z, 9);
+    }
+  });
 });
