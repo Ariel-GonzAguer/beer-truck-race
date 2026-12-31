@@ -61,6 +61,7 @@ Ariel en sesión: control de carro tipo flechas/joystick (como el proyecto adn),
 - [ ] En móvil el carro se maneja con un joystick virtual (estilo controlador de adn) más el botón de power-up existente; en desktop se mantiene WASD/flechas. El "hold & drag on the road" queda eliminado.
 - [ ] Humano, bots y remotos se separan al solaparse (radio 2 × TRUCK_RADIUS) con bonk suave; nunca se atraviesan.
 - [ ] El rival impactado por una bomba de malta se detiene 0.5s: bots dejan de stepear y tintan; remotos congelan su interpolación; el humano neutraliza input y speed=0 durante la ventana.
+- [ ] Terminada la carrera, ningún carro sigue dando vueltas: bots terminados se apartan al infield y quedan estacionados (lap congelado en 3); humano local parado en la meta; remotos congelados.
 
 ## Assumptions
 

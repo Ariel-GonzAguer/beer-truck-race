@@ -41,3 +41,4 @@
 - [x] 5.4. `truck-physics.ts` `resolveTruckPair`: separación a lo largo de la normal (radio 2 × TRUCK_RADIUS) con damp 0.85; colisiones humano vs bots/remotos en update y bot vs bot/humano en stepBots.
 - [x] 5.5. Malta: `MALTA_STUN_MS` 1500 → 500; stun del humano (input neutral + speed=0 + tint), renovación de `botStuns` al hit y congelado de interpolación de remotos (`remoteStuns`).
 - [x] 5.6. Hint del HUD móvil actualizado a "Drive with the joystick · Tap the button for power-ups"; 3 tests nuevos de `resolveTruckPair` (64/64).
+- [x] 5.7. Bug de vueltas extra reportado por Ariel: los bots terminados circulaban indefinidamente (comentario "never freeze as an obstacle"). Fix: `BotDriver.stopAtMs` (finish + 2000ms): coast sin gas volanteando hacia el infield y luego parked congelado (speed 0, lap 3); test de 65/65.

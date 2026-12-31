@@ -33,6 +33,7 @@
 - [ ] Joystick táctil: el vector compartido (steer/throttle) acelera y gira el carro en el navegador (trails).
 - [ ] Colisiones: humano-bot y bot-bot se separan a 2.4 (= 2 × TRUCK_RADIUS) y nunca se atraviesan (trails).
 - [ ] Malta: hit sobre un bot congela su state 0.5s (502ms medidos) con tint; remotos congelan interpolación; humano neutralizado si una bomba lo golpea.
+- [ ] Ningún carro da vueltas extra tras terminar: bot parked congelado en un solo spot (test), humano local parado en la meta, remotos congelados.
 
 ## Results
 
