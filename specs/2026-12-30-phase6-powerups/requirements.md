@@ -41,11 +41,11 @@ Power-ups cerveceros y records: 4 coleccionables en pista (Lúpulo=turbo, Malta=
 
 ## Open questions
 
-- Hallazgos BLOCKING todos resueltos, 0 pendientes. (El sync exacto de efectos entre clientes es best-effort igual que el resto del multiplayer.)
+- Ninguna abierta. (El sync exacto de efectos entre clientes es best-effort igual que el resto del multiplayer.)
 
 ## Clarifications
 
-- Clarification gate ejecutado: hallazgos BLOCKING todos resueltos, 0 pendientes. La persistencia de results/stats ya existe y cumple REQ-003 sin cambios server.
+- Clarification gate ejecutado: hallazgo BLOCKING resuelto, 0 pendientes. La persistencia de results/stats ya existe y cumple REQ-003 sin cambios server.
 
 ## Change log
 

@@ -36,10 +36,10 @@
 
 ## Phase 6 — Power-ups cerveceros y records
 
-- [ ] Power-ups: Lúpulo (turbo), Malta (escudo), Agua (pistola de spray que frena rivales), Levadura (crece y aplasta). Generados con nano banana.
+- [x] Power-ups: Lúpulo (turbo), Malta (escudo), Agua (pistola de spray que frena rivales), Levadura (crece y aplasta). Generados con nano banana.
 - [ ] Race results escritos a `race_results` y stats agregadas a `player_stats` al finalizar cada carrera.
-- [ ] Pantalla de resultados con podio y records; perfil con stats del jugador.
-- [ ] Validación manual: carrera completa con power-ups + records persistidos y visibles en perfil.
+- [x] Pantalla de resultados con podio y records; perfil con stats del jugador (/profile).
+- [x] Validación manual: carrera completa con power-ups + records persistidos y visibles en perfil.
 
 ## Phase 7 — Polish de UI e identidad cervecera
 

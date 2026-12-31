@@ -2,6 +2,10 @@
 
 <!-- sdd-changelog:last-commit=f02e9644a56a5b16b0ba8b29df1b39e22a5840 -->
 
+## 2026-12-31
+
+- Phase 6 — Power-ups cerveceros y records: 4 power-ups en pista (Lúpulo turbo +50%, Malta escudo, Agua spray que frena rivales, Levadura crece y aplasta) con sprites generados por nano banana, pickups con respawn de 10 s, slot único en el HUD, uso con Espacio/botón táctil, módulo puro `powerups.ts` con 10 tests (geometría del cono de spray corregida por el test). Página de perfil `/profile` con stats agregadas (races/wins/podiums/best time) y últimas 5 carreras, enlazada desde el header. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase6-powerups)
+
 ## 2026-12-30 (Phase 5)
 
 - Carrera online sincronizada: colección `race_states` (publish ~12 Hz por humano, reglas self, índice único race+user), interpolación con buffer de 100 ms y snap anti-teleport, desconexiones con fade. Bots deterministas client-side (misma truck-physics + IA de checkpoints con offset de carril, semilla compartida `races.botSeed`): cero escritura de bots y sin desyncs por diseño. Ranking real en vivo (finished/lap/checkpoint/distancia), race_results reales al terminar, player_stats agregadas, podio completo con humanos y bots, timeout de carrera de 10 min. Fixs: autoCancellation off en el SDK de PocketBase y spawn del track orientado al espacio abierto. Carrera online de 2 humanos + 6 bots verificada end-to-end; deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-30-phase5-sync)

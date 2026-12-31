@@ -2,10 +2,10 @@
 
 ## TASK-001 (REQ-001) — Sprites y coleccionables
 
-- [ ] 1.1. 4 sprites nano banana en `public/sprites/` (lupulo, malta, agua, levadura).
+- [x] 1.1. 4 sprites nano banana en `public/sprites/` (lupulo, malta, agua, levadura).
 - [x] 1.2. `src/game/powerups.ts` (puro): definiciones por tipo (id, nombre, duración, efecto) + apply/expire helpers testables.
 - [x] 1.3. RaceScene: spawns fijos por track (4 zonas), billboards con textura del sprite, pickup por proximidad, respawn 10 s, slot activo en el store.
-- [ ] 1.4. Carga de sprites en el atlas (load.image) + iconos en el HUD.
+- [x] 1.4. Carga de sprites en el atlas (load.image) + iconos en el HUD.
 
 ## TASK-002 (REQ-002) — Efectos y uso
 
