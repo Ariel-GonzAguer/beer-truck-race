@@ -1,4 +1,4 @@
-# Validation
+﻿# Validation
 
 <!-- Cada VAL referencia el/los REQ que valida. Resultado final por VAL: PASS / FAIL / PARTIAL / NOT EXECUTED. -->
 
@@ -12,7 +12,7 @@
 
 ### VAL-002 (REQ-001) — Landing y shell arcade
 
-- [x] Hero con glow y sprites flotantes; botones con juice; fade de entrada entre vistas
+- [x] Hero retro/mariokart: sunburst giratorio, bandas a cuadros, título bloque 3D, item-boxes y botones chunky (sin sprites flotantes a pedido de Ariel)
 
 ### VAL-003 (REQ-002) — HUD race-feel
 
@@ -30,7 +30,7 @@
 | VAL     | Resultado | Evidencia                                                                                                                                                                                                                                                         |
 | ------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | VAL-001 | PASS      | Batería completa exit 0 en el working tree (typecheck/lint/format/test 125/build)                                                                                                                                                                                 |
-| VAL-002 | PASS      | `.impeccable/qa-phase11-home.png`: glow del título, sprites flotantes, CTA con sombra                                                                                                                                                                             |
+| VAL-002 | PASS      | `.impeccable/qa-phase11-home-mk.png`: sunburst, bandas a cuadros, título bloque 3D, item-boxes y CTA chunky                                                                                                                                                       |
 | VAL-003 | PARTIAL   | Speedo verificado en vivo (`.impeccable/qa-phase11-hud-speedo.png`, aguja a 0 y testid presente); lap-flash/pos-pop/GO implementados con batería verde, pendiente confirmación visual en carrera real (la ventana de 3 s no es capturable con la latencia del QA) |
 | VAL-004 | PARTIAL   | Podio con medallas SVG implementado y batería verde; pendiente confirmación visual en un cierre de carrera                                                                                                                                                        |
 
