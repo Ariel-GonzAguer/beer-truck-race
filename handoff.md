@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2027-01-01T16:50:00Z
+- Updated (UTC): 2027-01-01T18:00:00Z
 - Author: sdd-dl orchestrator agent (OpenCode, GLM) para Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main @ 1850fee (pusheado); working tree limpio
-- Status: WAITING_APPROVAL (Phase 10 `merged`; Phase 13 PWA `validated` con VALs de producción pendientes; Phase 11 UI videojera `validating` — Ariel confirma los efectos en su próxima carrera)
+- Git branch / HEAD: main @ be58d41 (pusheado); working tree limpio
+- Status: IN_PROGRESS (Phase 10 `merged`; Phase 13 PWA `validated` [VALs de prod pendientes]; Phase 11 UI videojera `validating` [Ariel confirma efectos]; Phase 12 vehículos `validating` [BLOQUEADA por SSH roto a la VPS])
 
 ## Original objective
 
@@ -15,11 +15,12 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 ## Current state
 
 - Phase 10 (`specs/2027-01-01-phase10-two-tracks/`): `state: merged`. 30/30 TASKs, 13/13 VAL PASS con evidencia, 0 BLOCKING, trazabilidad sin gaps (`status.js` / `trace.js` limpios). CHANGELOG.md regenerado con la entrada de Phase 10 (marker `35da16e`).
-- Phase 13 PWA (`specs/2027-01-01-phase13-pwa-service-worker/`): `state: validated`, 16/16 TASKs, VAL-001/002/003/006/007 PASS, VAL-004/005 pendientes de producción (requieren deploy). Commit `9befd9c`: `public/sw.js`, `offline.html`, `manifest.webmanifest`, `version.json` + `scripts/write-version.mjs` (encadenado a `pnpm build`), `ServiceWorkerRegister` (PROD only), `useVersionChecker` + `UpdateBanner` (patrón pasaporte-birra-web; versión remota estática en vez de Firestore). Commit `c617066`: scripts de release semver (`pnpm release:patch|minor|major` via `bump-version.mjs`) y seguridad (`pnpm security:audit|headers|full`, `deploy:full` arranca con `pnpm audit && pnpm security:audit`, `.gitignore` con `private/`).
+- Phase 13 PWA (`specs/2027-01-01-phase13-pwa-service-worker/`): `state: validated`, 16/16 TASKs, VAL-001/002/003/006/007 PASS, VAL-004/005 pendientes de producción (requieren deploy). Commit `9befd9c`: `public/sw.js`, `offline.html`, `manifest.webmanifest`, `version.json` + `scripts/write-version.mjs` (encadenado a `pnpm build`), `ServiceWorkerRegister` (PROD only), `useVersionChecker` + `UpdateBanner` (patrón pasaporte-birra-web; versión remota estática en vez de Firestore). Commit `c617066` + `8d1823c`: scripts de release semver con interfaz pasaporte (`pnpm version:patch|minor|major|set` via `bump-version.mjs`) y seguridad (`pnpm security:audit|headers|full`, `deploy:full` arranca con `pnpm audit && pnpm security:audit`, `.gitignore` con `private/`). Commit `dce5b75`: headers de seguridad via `public/_headers` (patrón adnroseus, CSP con connect-src PB y script-src unsafe-inline por el flight data de Waku; verificación HTTP post-deploy con `pnpm security:headers`).
 - Validación independiente de Phase 10: ronda 1 (9/9 VAL) y ronda 2 delta (VAL-010/011 PASS) por subagente; VAL-012/013 verificados por el implementador con screenshots y checks del DOM.
-- Roadmap: Phase 10 tildada; Phase 13 agregada (PWA, casi cerrada); Phases 11 (UI videojera) y 12 (4 vehículos) pendientes.
-- Phase 11 UI videojera (`specs/2027-01-01-phase11-ui-videojera/`): `state: validating`. Landing retro/mariokart (sunburst giratorio, bandas a cuadros, título bloque 3D, item-boxes, botones chunky — sin sprites flotantes a pedido de Ariel), HUD race-feel (speedo con aguja SVG, flash "LAP N/3", pop de posición verde/rojo, GO con bounce al terminar el conteo), podio con medallas SVG animadas, fade entre vistas y `prefers-reduced-motion`. VAL-001/002 PASS; VAL-003/004 PARTIAL (efectos transient pendientes de confirmación visual de Ariel en carrera real). Commit `06ad438`.
-- Deploy: Ariel lo corre con `pnpm deploy:full` (ahora incluye el stamp de `/version.json` vía `build`).
+- Phase 11 UI videojera (`specs/2027-01-01-phase11-ui-videojera/`): `state: validating`. Landing retro/mariokart (sunburst giratorio, bandas a cuadros, título bloque 3D, item-boxes, botones chunky — sin sprites flotantes a pedido de Ariel), HUD race-feel (speedo con aguja SVG, flash "LAP N/3", pop de posición verde/rojo, GO con bounce al terminar el conteo), podio con medallas SVG animadas, fade entre vistas y `prefers-reduced-motion`. VAL-001/002 PASS; VAL-003/004 PARTIAL (efectos transient pendientes de confirmación visual de Ariel en carrera real). Commits `06ad438`, `1a785b1` (estilos de Ariel).
+- Phase 12 vehículos (`specs/2027-01-01-phase12-four-vehicles/`): `state: validating`, BLOQUEADA por SSH roto a la VPS. Implementado: `src/game/vehicles.ts` (5 rides, stats multiplicativas ±10%), `stepTruck`/`stepBot` con `vehicle` modifiers, `truck-builder.ts` con 5 meshes (`buildVehicle`), bots deterministas por `botVehicle(seed, slot)` (slot 0 = truck), zod `userSchema.vehicleId` + `raceStateSchema.vehicleId` con fallback, selector en `/profile`, publish de race_states con vehicleId, remotos renderizan el ride recibido. Tests: ±10%, física por vehículo, determinismo. VAL-001/002 PASS; VAL-003 PARTIAL (remoto post-deploy); VAL-004 PARTIAL (persistencia PB bloqueada). Commit `be58d41`.
+- Roadmap: Phase 10 tildada; Phase 13 agregada (PWA); Phase 11 y 12 specs activas en validating.
+- Deploy: Ariel lo corre con `pnpm deploy:full` (ahora arranca con audit de seguridad e incluye el stamp de `/version.json` vía `build`).
 
 ## Decisions and constraints
 
@@ -85,13 +86,15 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 
 ## Risks and blockers
 
-- CORS de PB con `localhost:3000` temporal: si queda, es una apertura de seguridad; quitarlo tras el QA.
+- **SSH a la VPS roto (post-auth denied)**: bloquea los campos `vehicleId` en users y race_states (Phase 12). El servidor acepta la llave y niega la sesión: revisar desde la consola VNC del panel (root): `/etc/nologin`, `passwd -S deploy`, `chage -l deploy`, `sshd_config`. La VPS está viva (health 200 por https).
+- CORS de PB con `localhost:3000` temporal (Ariel pidió dejarlo hasta terminar): quitarlo al final.
 - El freno de hileras aplica a bots de facto (no cruzan el infield); si en el futuro una route cruza hileras, revisar el freno para bots.
 - HMR de Vite duplica `use-race-store` entre scene y HUD (síntoma HUD en ceros): full reload lo resuelve; no existe en build.
 - El QA del cover del conteo (hueco de carga) se verificó por código y check del DOM, no se capturó screenshot del instante (la ventana son 3s y la latencia de las herramientas la pierde); Ariel puede confirmarlo al iniciar una carrera.
 - SW solo en producción: en localhost/dev no se registra (intencional); verificar post-deploy.
-- El banner de actualización depende de bump manual de `src/constants/version.ts` por release; si nadie lo bumpa, no hay aviso.
+- El banner de actualización depende de bump manual de `src/constants/version.ts` por release (ahora con `pnpm version:patch|minor|major|set`); si nadie bumpa, no hay aviso.
 - Validador independiente no confirmó VAL-012/013 (los marcó el implementador): si Ariel quiere, re-spawnear `sdd-dl-validator` para el delta v3/v4 antes del merge.
+- Los efectos transient de Phase 11 (lap-flash, pop de posición, GO, podio) esperan confirmación visual de Ariel.
 - Race `race_states` publican continuamente aunque el jugador no termine: una carrera abandonada queda publicando (ya conocido, no de esta fase).
 
 ## Resume checklist
