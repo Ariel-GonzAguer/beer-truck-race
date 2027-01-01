@@ -60,18 +60,18 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm typecheck` | PASS | exit 0 (ronda 2, battery log) |
-| `pnpm lint` + `pnpm format:check` | PASS | exit 0, 115 files (ronda 2) |
-| `pnpm test` | PASS | 125/125 tests (ronda 2) |
-| `pnpm build` | PASS | exit 0; chunk race-scene ~7.9MB / gzip 1.42MB (deuda conocida) |
-| QA online neon-docks + hops-hills | PASS | `.impeccable/validation/phase10-online-qa.md`: races con race_results y race_states sin errores de validación |
-| Validación independiente | PASS | 9/9 ronda 1 + delta VAL-010/011 (subagente sdd-dl-validator) |
-| Hileras atravesables muy lento | PASS | `truck-physics.test.ts` (equilibrio ~2.1 u/s, coast ~0, airborne sin drag) |
-| QA visual conteo/logo | PASS | `.impeccable/qa-phase10-countdown-logo-full2.png` (logo full-screen + número negro) |
-| Sin flash de login en `/profile` | PASS | check del DOM: contenido de perfil, sin tarjeta "Who's driving" ni "Log in" |
-| Changelog de la fase | NOT EXECUTED | marker de CHANGELOG.md viejo (6335ce5); correr tras el commit de v4 |
+| Check                             | Result       | Evidence                                                                                                      |
+| --------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`                  | PASS         | exit 0 (ronda 2, battery log)                                                                                 |
+| `pnpm lint` + `pnpm format:check` | PASS         | exit 0, 115 files (ronda 2)                                                                                   |
+| `pnpm test`                       | PASS         | 125/125 tests (ronda 2)                                                                                       |
+| `pnpm build`                      | PASS         | exit 0; chunk race-scene ~7.9MB / gzip 1.42MB (deuda conocida)                                                |
+| QA online neon-docks + hops-hills | PASS         | `.impeccable/validation/phase10-online-qa.md`: races con race_results y race_states sin errores de validación |
+| Validación independiente          | PASS         | 9/9 ronda 1 + delta VAL-010/011 (subagente sdd-dl-validator)                                                  |
+| Hileras atravesables muy lento    | PASS         | `truck-physics.test.ts` (equilibrio ~2.1 u/s, coast ~0, airborne sin drag)                                    |
+| QA visual conteo/logo             | PASS         | `.impeccable/qa-phase10-countdown-logo-full2.png` (logo full-screen + número negro)                           |
+| Sin flash de login en `/profile`  | PASS         | check del DOM: contenido de perfil, sin tarjeta "Who's driving" ni "Log in"                                   |
+| Changelog de la fase              | NOT EXECUTED | marker de CHANGELOG.md viejo (6335ce5); correr tras el commit de v4                                           |
 
 ## Next steps
 
