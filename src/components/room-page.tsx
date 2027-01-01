@@ -23,6 +23,32 @@ function initialsOf(name: string): string {
 }
 
 /**
+ * Polls for the room's latest race record and navigates to it once created
+ * (the host creates it right after flipping the room to "started").
+ *
+ * @example
+ * gotoRace("abc123"); // navigates to /race/<raceId> when the race exists
+ */
+async function gotoRace(roomId: string): Promise<void> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const list = await pb
+        .collection("races")
+        .getList(1, 1, { filter: `room = '${roomId}'`, sort: "-created" });
+      const raceId = list.items[0]?.id;
+      if (raceId) {
+        window.location.assign(`/race/${raceId}`);
+        return;
+      }
+    } catch {
+      // Keep polling; transient network or rule hiccups are expected.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  // Stay in the room; the player can navigate manually.
+}
+
+/**
  * Room waiting page: live seats with ready toggles, host controls
  * (Start race / Close room) and leave. Route: /lobby/room/[id].
  *
@@ -143,19 +169,11 @@ export default function RoomPage({ roomId }: { roomId: string }) {
           const r = roomSchema.safeParse(event.data.record);
           if (r.success) {
             setRoom(r.data);
-            // The room just started: navigate to its race page.
-            if (r.data.status === "started") {
-              void pb
-                .collection("races")
-                .getList(1, 1, { filter: `room = '${roomId}'`, sort: "-created" })
-                .then((list) => {
-                  const raceId = list.items[0]?.id;
-                  if (raceId) window.location.assign(`/race/${raceId}`);
-                })
-                .catch(() => {
-                  // Stay in the room; the player can navigate manually.
-                });
-            }
+            // The room just started: navigate to its race page. The host
+            // creates the race right after flipping the status, so poll
+            // briefly until the record shows up (joiners by code hit this
+            // race window: a single-shot fetch left them stuck in the room).
+            if (r.data.status === "started") void gotoRace(roomId);
           }
         });
         unsubs.push(un2);
