@@ -75,7 +75,7 @@ export function VehiclePreview({ vehicleId }: { vehicleId: VehicleId }) {
             this.build(this.vehicle);
             sceneRef.current = {
               setVehicle: (id) => {
-                this.ride?.container.destroy(true);
+                this.ride?.container.destroy();
                 this.build(id);
               },
             };

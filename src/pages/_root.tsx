@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ServiceWorkerRegister } from "../components/service-worker-register";
 import { UpdateBanner } from "../components/update-banner";
 import { SiteHeader } from "../components/site-header";
+import { version } from "../constants/version";
 import "../styles.css";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               className="font-semibold text-red-600 underline decoration-[var(--brewpub-amber)] underline-offset-2 transition-colors hover:text-white "
             >
               Gato Rojo Lab
-            </a>
+            </a>{" "}
+            · v{version}
+            <span className="sr-only">App version {version} (update checker uses this)</span>
           </footer>
         </div>
         <UpdateBanner />

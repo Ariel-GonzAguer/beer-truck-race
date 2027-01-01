@@ -18,6 +18,7 @@
 - [x] 3.2. zod: `userSchema.vehicleId` y `raceStateSchema.vehicleId` con catch al default (degrada a truck mientras el campo no exista).
 - [x] 3.3. Selector de vehículo en `/profile` (persist en users + rollback en error) y escena lee el ride del authStore.
 - [x] 3.4. `race_states` publica `vehicleId`; remotos construyen su mesh con el vehicleId recibido (fallback truck).
+- [x] 3.5. Preview 3D en vivo del vehículo en `/profile` (`vehicle-preview.tsx`): mini Phaser World3D que renderiza el mesh REAL de `buildVehicle` girando en un pad; cambia sin reiniciar el juego. Evidencia: `.impeccable/qa-phase12-preview.png`.
 
 ## TASK-004 (REQ-004) — Tests y batería
 
