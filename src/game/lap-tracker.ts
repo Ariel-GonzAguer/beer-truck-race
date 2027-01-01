@@ -1,18 +1,17 @@
-import { atCheckpoint, ROAD_W, START_LINE_OFFSET, type TrackData, type Vec2 } from "./track";
+import { atCheckpoint, START_LINE_OFFSET, type TrackData, type Vec2 } from "./track";
 
 /** Checkpoints count within this radius of the truck center. */
 export const LAP_CHECKPOINT_RADIUS = 6;
 /** Laps needed to finish the race. */
 export const LAPS_TO_FINISH = 3;
-/** Asphalt half width around the spawn straight; posts stand outside it. */
-const GATE_HALF_Z = ROAD_W / 2;
 
 export interface LapState {
   /** Current lap, 1-based. */
   lap: number;
   /**
-   * Next checkpoint index required (0..2); === checkpoints.length while the
-   * truck is still missing the start/finish gate crossing.
+   * Next checkpoint index required (0..checkpoints.length); ===
+   * checkpoints.length while the truck is still missing the start/finish
+   * gate crossing.
    */
   checkpointIndex: number;
   /** True once lap > LAPS_TO_FINISH. */
@@ -26,17 +25,18 @@ export interface FinishGate {
 }
 
 /**
- * The finish gate: crossing the start/finish strip forward (+x) on the spawn
- * straight completes a lap, matching the checkered strip on the road.
+ * The finish gate: crossing the start/finish strip forward (+x on the spawn
+ * straight) completes a lap, matching the checkered strip on the road.
  *
  * @example
  * finishGate(BREWERY_YARD); // { x: 6, zMin: -51, zMax: -39 }
  */
 export function finishGate(track: TrackData): FinishGate {
+  const half = track.roadWidth / 2;
   return {
     x: track.spawn.x + START_LINE_OFFSET,
-    zMin: track.spawn.z - GATE_HALF_Z,
-    zMax: track.spawn.z + GATE_HALF_Z,
+    zMin: track.spawn.z - half,
+    zMax: track.spawn.z + half,
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getTrack } from "./track";
+import { GRAND_CIRCUIT, getTrack } from "./track";
 import { botInput, createBot, mulberry32, stepBot } from "./bot-driver";
 
 const DT = 1 / 60;
@@ -149,6 +149,36 @@ describe("stepBot (determinism + completion)", () => {
       }
       expect(bot.finished).toBe(true);
     }
+  });
+
+  it("grand circuit: a bot finishes the 3 laps mostly on the asphalt", () => {
+    const gt = GRAND_CIRCUIT;
+    const onRoad = (x: number, z: number) =>
+      gt.road.some((strip) => {
+        const a = strip.angle ?? 0;
+        const dx = x - strip.x;
+        const dz = z - strip.z;
+        const lx = dx * Math.cos(a) - dz * Math.sin(a);
+        const lz = dx * Math.sin(a) + dz * Math.cos(a);
+        return Math.abs(lx) <= strip.w / 2 && Math.abs(lz) <= strip.d / 2;
+      });
+    let bot = createBot({ seed: 42, slot: 0, spawn: gt.botSpawns[0]! });
+    let ms = 0;
+    let lapsCounted = 0;
+    let roadSteps = 0;
+    let steps = 0;
+    while (!bot.finished && steps < 60 * 60 * 8) {
+      ms += DT * 1000;
+      const res = stepBot(bot, gt, DT, ms);
+      bot = res.driver;
+      if (res.lapCompleted) lapsCounted++;
+      if (onRoad(bot.state.x, bot.state.z)) roadSteps++;
+      steps++;
+    }
+    expect(bot.finished).toBe(true);
+    expect(lapsCounted).toBe(3);
+    // At least 85% of the race on the asphalt (the S dip / hairpin stay on road).
+    expect(roadSteps / steps).toBeGreaterThan(0.85);
   });
 
   it("finished bots pull off, park and never keep lapping", () => {

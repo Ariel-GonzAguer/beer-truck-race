@@ -43,14 +43,8 @@ import {
   ARCH_POST_SIZE,
   CP_POST_SIZE,
   getTrack,
-  PICKUP_SPOTS,
-  POST_GAP_HALF,
-  ROAD_CENTER_X,
-  ROAD_CENTER_Z,
-  ROAD_INSET,
-  ROAD_W,
-  START_LINE_X,
-  START_POST_ZS,
+  POST_CLEARANCE,
+  START_LINE_OFFSET,
   type TrackData,
   type Vec2,
 } from "./track";
@@ -228,47 +222,31 @@ export class RaceScene extends Phaser.Scene {
     );
     floor.setTexture("tex-grass").setTextureRepeat(10, 7);
 
-    // Race track: an asphalt ring between two rectangular loops, laid as four
-    // long asphalt strips (width ROAD_W) inset from the walls, so the driveable
-    // ring reads as a real circuit and the inner/outer grass as runoff.
-    const ringOuter = {
-      minX: b.minX + ROAD_INSET,
-      minZ: b.minZ + ROAD_INSET,
-      maxX: b.maxX - ROAD_INSET,
-      maxZ: b.maxZ - ROAD_INSET,
+    // Race track: asphalt laid as data-driven strips (straight or rotated),
+    // so curves and multiple track shapes render from the same code path.
+    const asphalt = (strip: TrackData["road"][number]) => {
+      const plane = this.world.addPlane(strip.x, 0.02, strip.z, strip.w, strip.d);
+      plane.setTexture("tex-asphalt");
+      plane.setTextureRepeat(Math.max(strip.w / 8, 1), Math.max(strip.d / 8, 1));
+      if (strip.angle) plane.rotationY = strip.angle;
     };
-    const asphalt = (x: number, z: number, w: number, d: number) => {
-      this.world
-        .addPlane(x, 0.02, z, w, d)
-        .setTexture("tex-asphalt")
-        .setTextureRepeat(Math.max(w / 8, 1), Math.max(d / 8, 1));
-    };
-    // North and south straights (full outer width so corners overlap cleanly).
-    asphalt(0, -ROAD_CENTER_Z, ringOuter.maxX - ringOuter.minX, ROAD_W);
-    asphalt(0, ROAD_CENTER_Z, ringOuter.maxX - ringOuter.minX, ROAD_W);
-    // East and west straights (inner span between the horizontal straights).
-    asphalt(-ROAD_CENTER_X, 0, ROAD_W, ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2);
-    asphalt(ROAD_CENTER_X, 0, ROAD_W, ringOuter.maxZ - ringOuter.minZ - ROAD_W * 2);
+    for (const strip of this.track.road) asphalt(strip);
 
-    // Painted edge lines on BOTH borders of every straight so the limits of
+    // Painted edge lines on BOTH borders of every strip so the limits of
     // the asphalt are unmistakable from the chase camera.
-    const edgeLine = (x: number, z: number, w: number, d: number) => {
-      this.world
-        .addPlane(x, 0.032, z, w, d)
-        .setTint(0xe8dfc8)
-        .setAlpha(0.78)
-        .setTransparent()
-        .setLighting(false);
+    const edgeLine = (x: number, z: number, w: number, d: number, angle: number) => {
+      const plane = this.world.addPlane(x, 0.032, z, w, d);
+      plane.setTint(0xe8dfc8).setAlpha(0.78).setTransparent().setLighting(false);
+      if (angle) plane.rotationY = angle;
     };
-    const xEdgeOuter = ROAD_CENTER_X + ROAD_W / 2 - 0.35;
-    const xEdgeInner = ROAD_CENTER_X - ROAD_W / 2 + 0.35;
-    const zEdgeOuter = ROAD_CENTER_Z + ROAD_W / 2 - 0.35;
-    const zEdgeInner = ROAD_CENTER_Z - ROAD_W / 2 + 0.35;
-    for (const sign of [-1, 1]) {
-      edgeLine(0, sign * zEdgeOuter, (ROAD_CENTER_X - ROAD_W / 2) * 2 + 4, 0.28);
-      edgeLine(0, sign * zEdgeInner, (ROAD_CENTER_X - ROAD_W / 2) * 2 - 2, 0.28);
-      edgeLine(sign * xEdgeOuter, 0, 0.28, (ROAD_CENTER_Z - ROAD_W / 2) * 2 - 2);
-      edgeLine(sign * xEdgeInner, 0, 0.28, (ROAD_CENTER_Z - ROAD_W / 2) * 2 + 4);
+    for (const strip of this.track.road) {
+      // Strip across axis: perpendicular to the long axis (angle a).
+      const a = strip.angle ?? 0;
+      const px = Math.sin(a);
+      const pz = Math.cos(a);
+      const half = strip.d / 2 - 0.35;
+      edgeLine(strip.x + px * half, strip.z + pz * half, strip.w - 3, 0.28, a);
+      edgeLine(strip.x - px * half, strip.z - pz * half, strip.w - 3, 0.28, a);
     }
 
     // Start/finish painted on the floor + arch, then direction chevrons.
@@ -323,7 +301,7 @@ export class RaceScene extends Phaser.Scene {
     buildBunting(this.world, this.track);
 
     // Power-up pickups ON the asphalt, clear of checkpoints, ramps and start.
-    this.pickups = PICKUP_SPOTS.map((spot, i) => {
+    this.pickups = this.track.pickups.map((spot, i) => {
       const id = POWERUP_IDS[i % POWERUP_IDS.length]!;
       const accent = POWERUP_ACCENTS[id];
       const badgeKey = makePowerUpBadgeTexture(this, id, accent);
@@ -846,16 +824,19 @@ export class RaceScene extends Phaser.Scene {
 
   /**
    * Builds the start/finish landmark aligned 1:1 with the logical gate:
-   * a FLAT checkered strip on the asphalt (addPlane, width ROAD_W), META
-   * road paint facing the approaching driver (+x), two solid posts at
-   * START_POST_ZS (exactly matching track.solids) and a horizontal banner.
+   * a FLAT checkered strip on the asphalt (addPlane, width roadWidth), META
+   * road paint facing the approaching driver (+x), two solid arch posts
+   * (exactly matching track.solids) and a horizontal banner.
    *
    * @example
    * this.buildStartFinish();
    */
   private buildStartFinish(): void {
-    const startX = START_LINE_X;
+    const startX = this.track.spawn.x + START_LINE_OFFSET;
     const zRoad = this.track.spawn.z;
+    const roadW = this.track.roadWidth;
+    const gapHalf = roadW / 2 + POST_CLEARANCE;
+    const postZs = [zRoad - gapHalf, zRoad + gapHalf];
 
     // 1) Flat checkered strip painted on the ground across the whole road.
     if (!this.textures.exists("tex-meta-checker")) {
@@ -869,7 +850,7 @@ export class RaceScene extends Phaser.Scene {
       }
       canvas.refresh();
     }
-    this.world.addPlane(startX, 0.042, zRoad, 1.9, ROAD_W, "tex-meta-checker").setLighting(false);
+    this.world.addPlane(startX, 0.042, zRoad, 1.9, roadW, "tex-meta-checker").setLighting(false);
 
     // 2) META painted on the asphalt before the strip. On addPlane, canvas top
     // (-y) maps to -z and canvas right (+x) maps to +x; rotating by -PI/2 makes
@@ -895,7 +876,7 @@ export class RaceScene extends Phaser.Scene {
 
     // 3) Solid arch posts (1:1 with track.solids[0..1]) + glowing amber caps.
     const postH = 5.4;
-    for (const zPost of START_POST_ZS) {
+    for (const zPost of postZs) {
       this.world
         .addBox(startX, postH / 2, zPost, ARCH_POST_SIZE, postH, ARCH_POST_SIZE)
         .setTexture("tex-oak")
@@ -930,7 +911,7 @@ export class RaceScene extends Phaser.Scene {
       canvas.refresh();
     }
     this.world
-      .addBox(startX, postH - 0.65, zRoad, 0.36, 1.3, POST_GAP_HALF * 2 + ARCH_POST_SIZE)
+      .addBox(startX, postH - 0.65, zRoad, 0.36, 1.3, gapHalf * 2 + ARCH_POST_SIZE)
       .setTexture("tex-meta-banner")
       .setLighting(false)
       .setCastShadow(true);
@@ -966,11 +947,8 @@ export class RaceScene extends Phaser.Scene {
       m.rotationY = heading;
       m.setTransparent().setLighting(false).setAlpha(0.85);
     };
-    // Straight driving headings: south +x (-PI/2), east +z (PI), north -x (PI/2), west -z (0).
-    addChevron(-32, -ROAD_CENTER_Z, -Math.PI / 2);
-    addChevron(ROAD_CENTER_X, -25, Math.PI);
-    addChevron(34, ROAD_CENTER_Z, Math.PI / 2);
-    addChevron(-ROAD_CENTER_X, -11, 0);
+    // Direction chevrons from the track data.
+    for (const c of this.track.chevrons) addChevron(c.x, c.z, c.angle);
     // Pre-ramp launch arrows on the asphalt right before each ramp.
     for (const r of this.track.ramps) {
       const vec =
@@ -986,23 +964,19 @@ export class RaceScene extends Phaser.Scene {
   }
 
   /**
-   * Draws the three checkpoint gantries: a colored floor stripe across the
+   * Draws the checkpoint gantries: a colored floor stripe across the
    * asphalt, two solid posts (matching track.solids) and an overhead beam with
    * a colored CP number label. Nothing solid stands inside the driving lane.
    */
   private buildCheckpointGates(): void {
     const postH = 4.4;
+    const roadW = this.track.roadWidth;
+    const gapHalf = roadW / 2 + POST_CLEARANCE;
     for (const gate of this.track.checkpointGates) {
       // Painted floor stripe across the asphalt.
       const acrossX = gate.span === "x";
       this.world
-        .addPlane(
-          gate.center.x,
-          0.036,
-          gate.center.z,
-          acrossX ? ROAD_W : 1.2,
-          acrossX ? 1.2 : ROAD_W,
-        )
+        .addPlane(gate.center.x, 0.036, gate.center.z, acrossX ? roadW : 1.2, acrossX ? 1.2 : roadW)
         .setTint(gate.color)
         .setAlpha(0.85)
         .setTransparent()
@@ -1028,9 +1002,9 @@ export class RaceScene extends Phaser.Scene {
           gate.center.x,
           postH - 0.1,
           gate.center.z,
-          acrossX ? POST_GAP_HALF * 2 + CP_POST_SIZE : 0.32,
+          acrossX ? gapHalf * 2 + CP_POST_SIZE : 0.32,
           0.3,
-          acrossX ? 0.32 : POST_GAP_HALF * 2 + CP_POST_SIZE,
+          acrossX ? 0.32 : gapHalf * 2 + CP_POST_SIZE,
         )
         .setTint(gate.color)
         .setLighting(false)

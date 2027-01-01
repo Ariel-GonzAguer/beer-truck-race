@@ -113,6 +113,10 @@ export function stepTruck(
     resolve({ nx: 0, nz: -1, depth: z + TRUCK_RADIUS - track.bounds.maxZ });
   }
   if (!options.airborne) {
+    for (const wall of track.walls) {
+      const hit = circleVsAabb(x, z, TRUCK_RADIUS, wall);
+      if (hit) resolve(hit);
+    }
     for (const obstacle of track.obstacles) {
       const hit = circleVsAabb(x, z, TRUCK_RADIUS, obstacle);
       if (hit) resolve(hit);
@@ -165,8 +169,17 @@ export function resolveTruckPair(a: TruckState, b: TruckState): boolean {
   a.z -= nz * push;
   b.x += nx * push;
   b.z += nz * push;
-  a.speed *= TRUCK_PAIR_DAMP;
-  b.speed *= TRUCK_PAIR_DAMP;
+  // Damp only on real impacts. A constant side-by-side rub (two bots in
+  // adjacent lanes) has ~zero closing speed: damping every frame glued
+  // pairs at 0.8 u/s for the whole race (yard + grand grid bug).
+  const avx = -Math.sin(a.heading) * a.speed;
+  const avz = -Math.cos(a.heading) * a.speed;
+  const bvx = -Math.sin(b.heading) * b.speed;
+  const bvz = -Math.cos(b.heading) * b.speed;
+  if (Math.hypot(avx - bvx, avz - bvz) > 2.5) {
+    a.speed *= TRUCK_PAIR_DAMP;
+    b.speed *= TRUCK_PAIR_DAMP;
+  }
   return true;
 }
 

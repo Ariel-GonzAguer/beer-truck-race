@@ -225,7 +225,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     }
     const race = await pb.collection("races").create({
       room: roomId,
-      trackId: "brewery-yard",
+      trackId: "grand-circuit",
       status: "pending",
       botSeed,
       botCount,

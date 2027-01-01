@@ -74,7 +74,7 @@ export const raceStateSchema = z.object({
   heading: z.number(),
   speed: z.number(),
   lap: z.number().int().min(1).max(3),
-  checkpointIndex: z.number().int().min(0).max(3),
+  checkpointIndex: z.number().int().min(0).max(7),
   position: z.number().int().min(1).max(8),
   finished: z.boolean(),
   updated: z.string(),

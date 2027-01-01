@@ -5,15 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { pb } from "../lib/pb";
 import { getCountdown } from "../game/countdown";
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from "../game/powerups";
-import {
-  getTrack,
-  PICKUP_SPOTS,
-  POST_GAP_HALF,
-  ROAD_CENTER_X,
-  ROAD_CENTER_Z,
-  ROAD_W,
-  START_LINE_X,
-} from "../game/track";
+import { POST_CLEARANCE, START_LINE_OFFSET, getTrack } from "../game/track";
 import { LAPS_TO_FINISH } from "../game/lap-tracker";
 import { useRaceStore } from "../stores/use-race-store";
 
@@ -143,22 +135,22 @@ export function RaceHud({
     const sz = (z: number) => z * scale + offZ;
     const sw = (worldW: number) => Math.max(2, worldW * scale);
 
-    // Infield grass base + asphalt ring (outer rect minus inner rect).
-    const rxOuter = ROAD_CENTER_X + ROAD_W / 2;
-    const rzOuter = ROAD_CENTER_Z + ROAD_W / 2;
+    // Infield grass base (the asphalt comes from data-driven road strips).
     ctx.fillStyle = "#26301f";
-    ctx.fillRect(sx(-rxOuter), sz(-rzOuter), sw(rxOuter * 2), sw(rzOuter * 2));
+    ctx.fillRect(sx(b.minX), sz(b.minZ), sw(b.maxX - b.minX), sw(b.maxZ - b.minZ));
     ctx.strokeStyle = "rgba(245, 241, 232, 0.28)";
     ctx.lineWidth = 2;
-    ctx.strokeRect(sx(-rxOuter), sz(-rzOuter), sw(rxOuter * 2), sw(rzOuter * 2));
-    ctx.fillStyle = "#3b352d";
-    ctx.fillRect(sx(-rxOuter), sz(-rzOuter), sw(rxOuter * 2), sw(rzOuter * 2));
-    const rxInner = ROAD_CENTER_X - ROAD_W / 2;
-    const rzInner = ROAD_CENTER_Z - ROAD_W / 2;
-    ctx.fillStyle = "#222b1d";
-    ctx.fillRect(sx(-rxInner), sz(-rzInner), sw(rxInner * 2), sw(rzInner * 2));
-    ctx.strokeStyle = "rgba(245, 241, 232, 0.25)";
-    ctx.strokeRect(sx(-rxInner), sz(-rzInner), sw(rxInner * 2), sw(rzInner * 2));
+    ctx.strokeRect(sx(b.minX), sz(b.minZ), sw(b.maxX - b.minX), sw(b.maxZ - b.minZ));
+
+    // Asphalt strips (rotated rects) from the track data.
+    for (const strip of track.road) {
+      ctx.save();
+      ctx.translate(sx(strip.x), sz(strip.z));
+      ctx.rotate(-(strip.angle ?? 0));
+      ctx.fillStyle = "#3b352d";
+      ctx.fillRect(-sw(strip.w) / 2, -sw(strip.d) / 2, sw(strip.w), sw(strip.d));
+      ctx.restore();
+    }
 
     // Crate stacks on the infield (subtle brown blocks).
     ctx.fillStyle = "rgba(160, 120, 70, 0.55)";
@@ -181,7 +173,7 @@ export function RaceHud({
     }
 
     // Power-up pads colored by which power-up spawns there.
-    PICKUP_SPOTS.forEach((spot, i) => {
+    track.pickups.forEach((spot, i) => {
       const id = POWERUP_IDS[i % POWERUP_IDS.length]!;
       ctx.fillStyle = POWERUP_HEX[id];
       ctx.beginPath();
@@ -193,12 +185,13 @@ export function RaceHud({
     });
 
     // Checkpoint stripes across the asphalt + highlight the NEXT required gate.
+    const gapHalf = track.roadWidth / 2 + POST_CLEARANCE;
     track.checkpointGates.forEach((g) => {
       const isNext = checkpointIndex === g.cp;
       const isDone = checkpointIndex > g.cp;
       const accent = CP_HEX[g.cp % CP_HEX.length] ?? "#f5a623";
       const acrossX = g.span === "x";
-      const halfSpan = POST_GAP_HALF * scale;
+      const halfSpan = gapHalf * scale;
       const thickness = isNext ? 5 : 3.5;
       const x0 = acrossX ? sx(g.center.x) - halfSpan : sx(g.center.x) - thickness / 2;
       const z0 = acrossX ? sz(g.center.z) - thickness / 2 : sz(g.center.z) - halfSpan;
@@ -220,11 +213,12 @@ export function RaceHud({
       ctx.globalAlpha = 1;
     });
 
-    // Start/finish checkered strip at x = START_LINE_X across the south straight.
-    const startZ = -ROAD_CENTER_Z;
-    const fx = sx(START_LINE_X);
-    const zTop = sz(startZ - ROAD_W / 2);
-    const zSpan = ROAD_W * scale;
+    // Start/finish checkered strip on the spawn straight (spawn.x + offset).
+    const startX = track.spawn.x + START_LINE_OFFSET;
+    const startZ = track.spawn.z;
+    const fx = sx(startX);
+    const zTop = sz(startZ - track.roadWidth / 2);
+    const zSpan = track.roadWidth * scale;
     const cells = 8;
     const cellH = zSpan / cells;
     const metaNext = checkpointIndex >= track.checkpoints.length;
@@ -252,15 +246,10 @@ export function RaceHud({
     ctx.font = "700 13px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const cpLabelPos = [
-      { x: ROAD_CENTER_X - 15, z: 0, t: "CP1" },
-      { x: 0, z: ROAD_CENTER_Z - 12, t: "CP2" },
-      { x: -ROAD_CENTER_X + 15, z: 0, t: "CP3" },
-    ];
-    for (const l of cpLabelPos) {
+    track.checkpointGates.forEach((g) => {
       ctx.fillStyle = "rgba(245, 241, 232, 0.72)";
-      ctx.fillText(l.t, sx(l.x), sz(l.z));
-    }
+      ctx.fillText(`CP${g.cp + 1}`, sx(g.center.x), sz(g.center.z));
+    });
 
     // Truck direction arrow (forward = (-sin h, -cos h) in x/z -> rotate(-heading)).
     ctx.save();
@@ -299,7 +288,7 @@ export function RaceHud({
           data-testid="race-results"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f5a623]">
-            Brewery Yard · {LAPS_TO_FINISH} laps complete
+            {track.id.replace(/-/g, " ")} · {LAPS_TO_FINISH} laps complete
           </p>
           <h2
             id="race-results-title"
@@ -559,7 +548,7 @@ export function RaceHud({
           data-testid="hud-minimap"
         />
         <p className="pt-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-[#a9b8cb]">
-          Brewery Yard
+          {track.id.replace(/-/g, " ")}
         </p>
       </div>
 

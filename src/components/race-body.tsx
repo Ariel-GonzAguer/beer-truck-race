@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { pb, raceSchema } from "../lib/pb";
+import { DEFAULT_TRACK, getTrack } from "../game/track";
 import { setRaceSession } from "../game/race-session";
 import { RaceCanvas } from "../components/race-canvas";
 
@@ -31,20 +32,27 @@ export default function RaceBody({ raceId }: { raceId: string }) {
         const botCount = Number.isFinite(rawBots)
           ? Math.min(7, Math.max(0, Math.floor(rawBots)))
           : 7;
+        // QA can run the old ring via ?track=brewery-yard.
+        const requestedTrack = params.get("track") ?? undefined;
         if (!cancelled) {
-          setMeta({ trackId: "brewery-yard", botSeed: 42, botCount });
+          setMeta({
+            trackId: getTrack(requestedTrack).id,
+            botSeed: 42,
+            botCount,
+          });
           setMyUserId(pb.authStore.record?.id ?? null);
         }
         return;
       }
-      let parsedTrack = "brewery-yard";
+      let parsedTrack: string = DEFAULT_TRACK;
       let parsedSeed = 1;
       let parsedCount = 0;
       try {
         const race = await pb.collection("races").getOne(raceId);
         const parsed = raceSchema.safeParse(race);
         if (parsed.success) {
-          parsedTrack = parsed.data.trackId;
+          // Unknown ids (or stale records) fall back to the default track.
+          parsedTrack = getTrack(parsed.data.trackId).id;
           parsedSeed = parsed.data.botSeed ?? 1;
           parsedCount = parsed.data.botCount ?? 0;
         }

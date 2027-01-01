@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BREWERY_YARD, getTrack } from "./track";
+import { BREWERY_YARD, GRAND_CIRCUIT, getTrack } from "./track";
 import {
   TRUCK_BRAKE,
   TRUCK_MAX_SPEED,
@@ -124,9 +124,10 @@ describe("stepTruck", () => {
 });
 
 describe("getTrack", () => {
-  it("falls back to brewery-yard for unknown ids", () => {
-    expect(getTrack("nope")).toBe(BREWERY_YARD);
-    expect(getTrack(undefined)).toBe(BREWERY_YARD);
+  it("falls back to grand-circuit for unknown ids", () => {
+    expect(getTrack("nope")).toBe(GRAND_CIRCUIT);
+    expect(getTrack(undefined)).toBe(GRAND_CIRCUIT);
+    expect(getTrack("brewery-yard")).toBe(BREWERY_YARD);
   });
 });
 
@@ -147,6 +148,24 @@ describe("resolveTruckPair", () => {
     expect(resolveTruckPair(a, b)).toBe(false);
     expect(a.x).toBe(0);
     expect(b.x).toBe(10);
+  });
+
+  it("damps rear-end impacts", () => {
+    const a: TruckState = { x: 0, z: 0, heading: -Math.PI / 2, speed: 6 };
+    const b: TruckState = { x: -2.2, z: 0, heading: -Math.PI / 2, speed: 16 };
+    expect(resolveTruckPair(a, b)).toBe(true);
+    expect(a.speed).toBeCloseTo(6 * TRUCK_PAIR_DAMP, 5);
+    expect(b.speed).toBeCloseTo(16 * TRUCK_PAIR_DAMP, 5);
+  });
+
+  it("does not damp constant side-by-side rubbing (bots glued bug)", () => {
+    const a: TruckState = { x: 0, z: 0, heading: -Math.PI / 2, speed: 16 };
+    const b: TruckState = { x: 0, z: 2.2, heading: -Math.PI / 2, speed: 16 };
+    expect(resolveTruckPair(a, b)).toBe(true);
+    expect(a.speed).toBe(16);
+    expect(b.speed).toBe(16);
+    // Still separated positionally.
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThanOrEqual(2 * TRUCK_RADIUS - 0.01);
   });
 
   it("handles coincident trucks without NaN", () => {
