@@ -1020,25 +1020,25 @@ export class RaceScene extends Phaser.Scene {
         .setLighting(false)
         .setGlow(0.25);
 
-      // Floating CP number label above the beam.
+      // Floating check point label above the beam.
       const labelKey = `tex-cp-label-${gate.cp}`;
       if (!this.textures.exists(labelKey)) {
-        const canvas = this.textures.createCanvas(labelKey, 256, 80)!;
+        const canvas = this.textures.createCanvas(labelKey, 448, 80)!;
         const ctx = canvas.getContext();
-        ctx.clearRect(0, 0, 256, 80);
+        ctx.clearRect(0, 0, 448, 80);
         ctx.fillStyle = "rgba(18,16,13,0.78)";
         ctx.beginPath();
-        ctx.roundRect(24, 8, 208, 64, 16);
+        ctx.roundRect(16, 8, 416, 64, 16);
         ctx.fill();
-        ctx.font = "900 42px system-ui, -apple-system, sans-serif";
+        ctx.font = "900 34px system-ui, -apple-system, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = `#${gate.color.toString(16).padStart(6, "0")}`;
-        ctx.fillText(`CP ${gate.cp + 1}`, 128, 42);
+        ctx.fillText(`Check Point ${gate.cp + 1}`, 224, 42);
         canvas.refresh();
       }
       const label = this.world.addBillboard(gate.center.x, postH + 0.35, gate.center.z, labelKey);
-      label.setSize(3.2, 1).setLighting(false).setTransparent();
+      label.setSize(5.6, 1).setLighting(false).setTransparent();
       this.world.addLight(gate.center.x, postH, gate.center.z, 12, gate.color, 0.45);
     }
   }

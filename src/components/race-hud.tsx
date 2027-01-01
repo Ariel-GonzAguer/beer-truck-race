@@ -248,7 +248,7 @@ export function RaceHud({
     ctx.textBaseline = "middle";
     track.checkpointGates.forEach((g) => {
       ctx.fillStyle = "rgba(245, 241, 232, 0.72)";
-      ctx.fillText(`CP${g.cp + 1}`, sx(g.center.x), sz(g.center.z));
+      ctx.fillText(`Check Point ${g.cp + 1}`, sx(g.center.x), sz(g.center.z));
     });
 
     // Truck direction arrow (forward = (-sin h, -cos h) in x/z -> rotate(-heading)).
@@ -412,7 +412,9 @@ export function RaceHud({
   const time = formatRaceClock(timeMs);
   const totalRacers = ranking.length;
   const nextLabel =
-    checkpointIndex < track.checkpoints.length ? `CP ${checkpointIndex + 1}` : "Finish line";
+    checkpointIndex < track.checkpoints.length
+      ? `Check Point ${checkpointIndex + 1}`
+      : "Finish line";
   const accent = powerUp ? POWERUP_HEX[powerUp] : null;
   const activeDef = activeEffect ? POWERUPS[activeEffect.id] : null;
 
