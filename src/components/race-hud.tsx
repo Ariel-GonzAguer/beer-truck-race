@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { pb } from "../lib/pb";
+import { getCountdown } from "../game/countdown";
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from "../game/powerups";
 import {
   getTrack,
@@ -15,6 +16,44 @@ import {
 } from "../game/track";
 import { LAPS_TO_FINISH } from "../game/lap-tracker";
 import { useRaceStore } from "../stores/use-race-store";
+
+/**
+ * Pre-race countdown overlay: shows 3, 2, 1 while the scene holds the grid,
+ * then disappears when the race starts. Polls the shared countdown module
+ * (written by the scene each frame) at ~10 Hz.
+ *
+ * @example
+ * <CountdownOverlay />
+ */
+function CountdownOverlay() {
+  const [seconds, setSeconds] = useState<number | null>(3);
+
+  useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 100) return;
+      last = now;
+      const ms = getCountdown();
+      setSeconds(ms > 0 ? Math.ceil(ms / 1000) : null);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  if (seconds === null) return null;
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center">
+      <p
+        className="chalk text-8xl font-black not-italic text-[#f5a623] drop-shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
+        data-testid="hud-countdown"
+      >
+        {seconds > 3 ? "READY" : seconds}
+      </p>
+    </div>
+  );
+}
 
 /** Hex accents matching POWERUP_ACCENTS in race-scene.ts. */
 const POWERUP_HEX: Record<PowerUpId, string> = {
@@ -393,6 +432,9 @@ export function RaceHud({
       className="pointer-events-none fixed inset-0 z-10 select-none text-[#f5f1e8]"
       data-testid="race-hud"
     >
+      {/* Pre-race countdown overlay: 3, 2, 1, GO before the clock starts. */}
+      <CountdownOverlay />
+
       {/* Top-left: lap, checkpoint progress, position and timer instrument cluster. */}
       <div
         className="absolute left-3 w-[10.75rem] rounded-2xl border border-[#f5a623]/25 bg-[#12100c]/88 p-3 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md sm:left-5 sm:w-[13rem]"
@@ -521,28 +563,31 @@ export function RaceHud({
         </p>
       </div>
 
-      {/* Bottom-left: speedometer + control hints. */}
+      {/* Bottom-left: speedometer + control hints (mobile: compact so the
+          steering arrows below stay clear of it). */}
       <div
         className="absolute left-3 flex flex-col gap-1.5 sm:left-5"
         style={{ bottom: "calc(0.75rem + var(--safe-bottom))" }}
       >
-        <div className="rounded-2xl border border-[#f5a623]/25 bg-[#12100c]/88 px-3 py-2 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md">
+        <div className="w-fit rounded-2xl border border-[#f5a623]/25 bg-[#12100c]/88 px-2.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md sm:w-auto sm:px-3 sm:py-2">
           <p className="flex items-baseline">
             <span
-              className="chalk text-3xl font-bold not-italic leading-none sm:text-4xl"
+              className="chalk text-2xl font-bold not-italic leading-none sm:text-4xl"
               data-testid="hud-speed"
             >
               {speed}
             </span>
-            <span className="ml-1.5 text-[11px] font-semibold text-[#a9b8cb]">km/h</span>
+            <span className="ml-1.5 text-[10px] font-semibold text-[#a9b8cb] sm:text-[11px]">
+              km/h
+            </span>
           </p>
         </div>
         <p className="hidden rounded-lg bg-black/45 px-2 py-1 text-[11px] text-[#f5f1e8]/75 sm:block">
           <span className="font-semibold text-[#f5f1e8]">WASD / Arrows</span> drive ·{" "}
           <span className="font-semibold text-[#f5f1e8]">Space</span> power-up
         </p>
-        <p className="rounded-lg bg-black/45 px-2 py-1 text-[10px] text-[#f5f1e8]/80 sm:hidden">
-          Drive with the joystick · Tap the button for power-ups
+        <p className="w-fit rounded-lg bg-black/45 px-2 py-1 text-[10px] text-[#f5f1e8]/80 sm:hidden">
+          Arrows to steer · GAS / REV to drive · Tap the button for power-ups
         </p>
       </div>
 
@@ -596,12 +641,13 @@ export function RaceHud({
           onClick={() => {
             window.dispatchEvent(new CustomEvent("btr-use-powerup"));
           }}
-          className={`pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-4 shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-transform enabled:active:scale-95 sm:h-24 sm:w-24 ${
+          className={`pointer-events-auto flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-transform enabled:active:scale-95 sm:h-24 sm:w-24 ${
             powerUp ? "bg-[#f5a623]" : "bg-[#12100c]/80 disabled:opacity-60"
           }`}
           style={{
             borderColor: accent ?? "rgba(245,166,35,0.35)",
             boxShadow: powerUp ? `0 0 28px ${accent}55, 0 10px 28px rgba(0,0,0,0.55)` : undefined,
+            marginBottom: "calc(5rem + var(--safe-bottom))",
           }}
           data-testid="hud-use-powerup"
         >
@@ -610,7 +656,7 @@ export function RaceHud({
               <img
                 src={POWERUPS[powerUp].sprite}
                 alt=""
-                className="h-11 w-11 rounded-full border-2 border-[#12100c] object-cover sm:h-12 sm:w-12"
+                className="h-9 w-9 rounded-full border-2 border-[#12100c] object-cover sm:h-12 sm:w-12"
               />
               <span className="mt-0.5 text-[10px] font-black tracking-[0.12em] text-[#12100c]">
                 USE

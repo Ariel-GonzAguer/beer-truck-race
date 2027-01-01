@@ -57,9 +57,12 @@ import {
 import { buildTruck, fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
 import { resolveTruckPair, stepTruck, type TruckInput, type TruckState } from "./truck-physics";
 import { getTouchInput } from "./touch-input";
+import { setCountdown } from "./countdown";
 
 /** Publish rate for the local truck state (ms). */
 const PUBLISH_MS = 1000 / 12;
+/** Pre-race countdown: 3, 2, 1, GO before the clock starts. */
+const COUNTDOWN_MS = 3000;
 /** Bot user ids are synthetic: bot_<slot>. */
 export function botUserId(slot: number): string {
   return `bot_${slot}`;
@@ -410,8 +413,8 @@ export class RaceScene extends Phaser.Scene {
     window.addEventListener("btr-use-powerup", this.onUsePowerUp);
 
     this.lapTracker = createLapTracker(this.track);
-    this.raceStart = this.time.now;
-    this.lapStart = this.time.now;
+    this.raceStart = this.time.now + COUNTDOWN_MS;
+    this.lapStart = this.raceStart;
 
     if (import.meta.env.DEV) {
       (window as unknown as { __raceScene?: RaceScene }).__raceScene = this;
@@ -506,6 +509,20 @@ export class RaceScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (!this.truck) return;
     if (this.finished) return;
+
+    // Pre-race countdown: 3, 2, 1, GO. Nobody moves, the clock stays at 0,
+    // but the HUD keeps updating so the overlay can render the countdown.
+    const countdownLeft = this.raceStart - time;
+    if (countdownLeft > 0) {
+      this.hudAccum += delta;
+      if (this.hudAccum >= 100) {
+        this.hudAccum = 0;
+        setCountdown(countdownLeft);
+      }
+      return;
+    }
+    setCountdown(0);
+
     const seconds = delta / 1000;
     const now = time - this.raceStart;
 
@@ -642,7 +659,7 @@ export class RaceScene extends Phaser.Scene {
       useRaceStore.getState().setHud({
         lap: this.lapTracker.lap,
         checkpointIndex: this.lapTracker.checkpointIndex,
-        timeMs: time - this.raceStart,
+        timeMs: Math.max(0, time - this.raceStart),
         position: myEntry ? (rank.positions.get(this.myUserId ?? "") ?? 1) : 1,
         truckX: next.x,
         truckZ: next.z,
@@ -1304,8 +1321,8 @@ export class RaceScene extends Phaser.Scene {
 
   /** Keyboard (WASD + arrows), the on-screen joystick (touch), and the malta stun gate. */
   private readInput(): TruckInput {
-    const elapsedMs = this.time.now - this.raceStart;
-    if (this.stunUntil > elapsedMs) return { steer: 0, throttle: 0 };
+    const now = this.time.now - this.raceStart;
+    if (this.stunUntil > now) return { steer: 0, throttle: 0 };
     let steer = 0;
     let throttle = 0;
     if (this.keys?.A.isDown || this.keys?.LEFT.isDown) steer += 1;

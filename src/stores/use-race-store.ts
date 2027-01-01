@@ -24,11 +24,14 @@ interface RaceState {
   ranking: RaceRankView[];
   /** Current power-up in the slot (null = empty). */
   powerUp: PowerUpId | null;
+  /** Remaining ms of the pre-race countdown (0 = race is running). */
+  countdownMs: number;
   setHud: (hud: Partial<RaceHud>) => void;
   setFinished: (finished: boolean) => void;
   setResult: (result: RaceResult) => void;
   setRanking: (ranking: RaceRankView[]) => void;
   setPowerUp: (id: PowerUpId | null) => void;
+  setCountdown: (ms: number) => void;
   reset: () => void;
 }
 
@@ -55,11 +58,13 @@ export const useRaceStore = create<RaceState>((set) => ({
   result: null,
   ranking: [],
   powerUp: null,
+  countdownMs: 3000,
   setHud: (hud) => set((s) => ({ hud: { ...s.hud, ...hud } })),
   setFinished: (finished) => set({ finished }),
   setResult: (result) => set({ result }),
   setRanking: (ranking) => set({ ranking }),
   setPowerUp: (id) => set({ powerUp: id }),
+  setCountdown: (ms) => set({ countdownMs: ms }),
   reset: () =>
     set({
       hud: {
@@ -77,5 +82,6 @@ export const useRaceStore = create<RaceState>((set) => ({
       result: null,
       ranking: [],
       powerUp: null,
+      countdownMs: 3000,
     }),
 }));
