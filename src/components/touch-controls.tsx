@@ -47,7 +47,7 @@ export function TouchControls() {
       >
         <ControlButton
           label="Steer left"
-          onPress={() => setSteer(-1)}
+          onPress={() => setSteer(1)}
           onRelease={() => setSteer(0)}
           glyph={
             <svg
@@ -66,7 +66,7 @@ export function TouchControls() {
         />
         <ControlButton
           label="Steer right"
-          onPress={() => setSteer(1)}
+          onPress={() => setSteer(-1)}
           onRelease={() => setSteer(0)}
           glyph={
             <svg
