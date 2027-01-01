@@ -18,6 +18,7 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 - Phase 13 PWA (`specs/2027-01-01-phase13-pwa-service-worker/`): `state: validated`, 16/16 TASKs, VAL-001/002/003/006/007 PASS, VAL-004/005 pendientes de producción (requieren deploy). Commit `9befd9c`: `public/sw.js`, `offline.html`, `manifest.webmanifest`, `version.json` + `scripts/write-version.mjs` (encadenado a `pnpm build`), `ServiceWorkerRegister` (PROD only), `useVersionChecker` + `UpdateBanner` (patrón pasaporte-birra-web; versión remota estática en vez de Firestore). Commit `c617066`: scripts de release semver (`pnpm release:patch|minor|major` via `bump-version.mjs`) y seguridad (`pnpm security:audit|headers|full`, `deploy:full` arranca con `pnpm audit && pnpm security:audit`, `.gitignore` con `private/`).
 - Validación independiente de Phase 10: ronda 1 (9/9 VAL) y ronda 2 delta (VAL-010/011 PASS) por subagente; VAL-012/013 verificados por el implementador con screenshots y checks del DOM.
 - Roadmap: Phase 10 tildada; Phase 13 agregada (PWA, casi cerrada); Phases 11 (UI videojera) y 12 (4 vehículos) pendientes.
+- Phase 11 UI videojera (`specs/2027-01-01-phase11-ui-videojera/`): `state: validating`. Landing retro/mariokart (sunburst giratorio, bandas a cuadros, título bloque 3D, item-boxes, botones chunky — sin sprites flotantes a pedido de Ariel), HUD race-feel (speedo con aguja SVG, flash "LAP N/3", pop de posición verde/rojo, GO con bounce al terminar el conteo), podio con medallas SVG animadas, fade entre vistas y `prefers-reduced-motion`. VAL-001/002 PASS; VAL-003/004 PARTIAL (efectos transient pendientes de confirmación visual de Ariel en carrera real). Commit `06ad438`.
 - Deploy: Ariel lo corre con `pnpm deploy:full` (ahora incluye el stamp de `/version.json` vía `build`).
 
 ## Decisions and constraints
@@ -74,12 +75,13 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 
 ## Next steps
 
-1. Ariel: `pnpm deploy:full` (ahora arranca con audit de seguridad; lleva Phase 10 + Phase 13; exige `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` en `.env`). Decidir push de `main` a origin (yo lo hago con permiso).
-2. Post-deploy: cerrar VAL-004/005/007 de Phase 13 (SW registrado, offline fallback, A2HS, banner de nueva versión tras un deploy con versión bumped, headers HTTP) y pasar `state: merged` + tick en roadmap.
-3. Hardening pendiente detectado por el audit: headers de seguridad ([[headers]]) en netlify.toml (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS, COOP, CSP).
-4. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio).
-5. Phase 11 (UI videojera) según roadmap; luego Phase 12 (4 vehículos).
-6. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página, iconos PNG del manifiesto para iOS.
+1. Ariel confirma los efectos de Phase 11 en su próxima carrera (lap-flash, pop de posición, GO, podio con medallas) → `state: validated` + changelog + tick en roadmap. Footer modificado por Ariel: NO tocarlo.
+2. Ariel: `pnpm deploy:full` (audit incluido; lleva Phase 10 + 13 + 11; exige `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` en `.env`). Push de origin ya al día (Ariel lo pidió explícito para este estado).
+3. Post-deploy: cerrar VAL-004/005/007 de Phase 13 (SW registrado, offline fallback, A2HS, banner de nueva versión tras un deploy con versión bumped, headers HTTP) y pasar `state: merged` + tick en roadmap.
+4. Hardening pendiente detectado por el audit: headers de seguridad ([[headers]]) en netlify.toml (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS, COOP, CSP).
+5. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio) — Ariel pidió dejarlo por ahora.
+6. Phase 12 (4 vehículos) según roadmap.
+7. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página, iconos PNG del manifiesto para iOS.
 
 ## Risks and blockers
 
