@@ -291,8 +291,8 @@ export function RaceHud({
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f5a623]">
             <span style={{ color: accentHex }}>
-            {TRACK_NAMES[track.id]} · {LAPS_TO_FINISH} laps complete
-          </span>
+              {TRACK_NAMES[track.id]} · {LAPS_TO_FINISH} laps complete
+            </span>
           </p>
           <h2
             id="race-results-title"

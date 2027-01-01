@@ -1,5 +1,5 @@
 ---
-state: approved
+state: implementing
 feature: phase10-two-tracks
 branch: main
 base: main
@@ -21,4 +21,5 @@ Las transiciones las valida scripts/status.js. No editar state a mano por fuera 
 
 ## Próximos pasos
 
-- Implementar TASK-001..007 siguiendo plan.md; luego batería y validación independiente.
+- Esperar TASK-002.1 (migración `rooms.trackId` en PB VPS, subagente VPS en curso) y correr QA online (TASK-007.2) sobre producción tras deploy.
+- Completar evidencia de la batería (TASK-007.3) y pasar a `implemented`.
