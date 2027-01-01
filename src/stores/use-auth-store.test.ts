@@ -62,7 +62,14 @@ describe("useAuthStore", () => {
 
   it("logout clears the user and the authStore", () => {
     useAuthStore.setState({
-      user: { id: "u1", email: "a@b.c", name: "Ariel", created: "", updated: "" },
+      user: {
+        id: "u1",
+        email: "a@b.c",
+        name: "Ariel",
+        vehicleId: "truck",
+        created: "",
+        updated: "",
+      },
     });
 
     useAuthStore.getState().logout();

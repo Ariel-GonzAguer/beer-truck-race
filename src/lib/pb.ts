@@ -2,6 +2,7 @@ import PocketBase from "pocketbase";
 import { z } from "zod";
 
 import { DEFAULT_TRACK, TRACK_IDS } from "../game/track";
+import { DEFAULT_VEHICLE, VEHICLE_IDS } from "../game/vehicles";
 
 /**
  * Central PocketBase client for beer-truck-race.
@@ -23,6 +24,8 @@ export const userSchema = z.object({
   id: z.string(),
   email: z.string(),
   name: z.string(),
+  /** Chosen ride (Phase 12); optional text with a safe fallback. */
+  vehicleId: z.enum(VEHICLE_IDS).catch(DEFAULT_VEHICLE),
   created: z.string(),
   updated: z.string(),
 });
@@ -91,6 +94,8 @@ export const raceStateSchema = z.object({
   checkpointIndex: z.number().int().min(0).max(7),
   position: z.number().int().min(1).max(8),
   finished: z.boolean(),
+  /** Rider's vehicle (Phase 12); optional text with a safe fallback. */
+  vehicleId: z.enum(VEHICLE_IDS).catch(DEFAULT_VEHICLE),
   updated: z.string(),
 });
 export type RaceState = z.infer<typeof raceStateSchema>;

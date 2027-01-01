@@ -4,6 +4,7 @@ import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
 import { createBot, stepBot, type BotDriver } from "./bot-driver";
+import { botVehicle, getVehicle, type VehicleDef } from "./vehicles";
 import { createJumpTrack, stepJumpTrack, type JumpTrack } from "./jump";
 import {
   GROWTH_FACTOR,
@@ -48,7 +49,8 @@ import {
   type TrackData,
   type Vec2,
 } from "./track";
-import { buildTruck, fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
+import { buildVehicle } from "./truck-builder";
+import { fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
 import { resolveTruckPair, stepTruck, type TruckInput, type TruckState } from "./truck-physics";
 import { getTouchInput } from "./touch-input";
 import { setCountdown } from "./countdown";
@@ -143,6 +145,8 @@ export class RaceScene extends Phaser.Scene {
   // Online mode.
   private raceId: string | null = null;
   private myUserId: string | null = null;
+  /** The player's ride (Phase 12), resolved from the PB user record. */
+  private myVehicle: VehicleDef = getVehicle();
   private botSeed = 1;
   private botCount = 0;
   private bots: BotDriver[] = [];
@@ -338,12 +342,14 @@ export class RaceScene extends Phaser.Scene {
       return { id, spot, billboard, respawnAt: 0, available: true };
     });
 
-    // Player truck on the grid.
-    this.truck = buildTruck(
+    // Player vehicle on the grid (Phase 12: type from the user's PB record).
+    this.myVehicle = getVehicle(pb.authStore.record?.vehicleId);
+    this.truck = buildVehicle(
       this.world,
       this.track.spawn.x,
       this.track.spawn.z,
       this.track.spawn.heading,
+      this.myVehicle.id,
     );
     this.state = {
       x: this.track.spawn.x,
@@ -352,18 +358,21 @@ export class RaceScene extends Phaser.Scene {
       speed: 0,
     };
 
-    // Deterministic bots fill the grid.
+    // Deterministic bots fill the grid; each bot rides its own vehicle
+    // (deterministic from botSeed + slot, so every client renders the same).
     const slots = Math.min(this.track.botSpawns.length, this.botCount);
     for (let slot = 0; slot < slots; slot++) {
       const spawn = this.track.botSpawns[slot % this.track.botSpawns.length]!;
+      const vehicleId = botVehicle(this.botSeed, slot);
       const bot = createBot({
         seed: this.botSeed,
         slot,
         spawn: { x: spawn.x, z: spawn.z, heading: spawn.heading },
+        vehicle: getVehicle(vehicleId).stats,
       });
       this.bots.push(bot);
       this.botJumps.push(createJumpTrack());
-      const mesh = buildTruck(this.world, spawn.x, spawn.z, spawn.heading, 0x9a3a3a);
+      const mesh = buildVehicle(this.world, spawn.x, spawn.z, spawn.heading, vehicleId, 0x9a3a3a);
       this.botMeshes.push(mesh);
       this.remoteNames.set(botUserId(slot), `Bot ${slot + 1}`);
     }
@@ -475,11 +484,12 @@ export class RaceScene extends Phaser.Scene {
         if (!remote) {
           remote = createRemoteTruck();
           this.remotes.set(userId, remote);
-          const mesh = buildTruck(
+          const mesh = buildVehicle(
             this.world,
             state.data.x,
             state.data.z,
             state.data.heading,
+            state.data.vehicleId,
             0x3a6ea5,
           );
           this.remoteMeshes.set(userId, mesh);
@@ -548,6 +558,7 @@ export class RaceScene extends Phaser.Scene {
       maxSpeedMultiplier: speedMultiplier(this.effects, now),
       slip,
       airborne: this.jumpTrack.air !== null,
+      vehicle: this.myVehicle.stats,
     });
     this.state = next;
 
@@ -764,7 +775,9 @@ export class RaceScene extends Phaser.Scene {
   private applyRemoteView(id: string, view: RemoteView): void {
     let mesh = this.remoteMeshes.get(id);
     if (!mesh) {
-      mesh = buildTruck(this.world, view.x, view.z, view.heading, 0x3a6ea5);
+      // Phase 12: build the remote's own ride (falls back to the base truck
+      // while race_states records lack the vehicleId field).
+      mesh = buildVehicle(this.world, view.x, view.z, view.heading, view.vehicleId, 0x3a6ea5);
       this.remoteMeshes.set(id, mesh);
     }
     mesh.container.x = view.x;
@@ -1134,6 +1147,7 @@ export class RaceScene extends Phaser.Scene {
       checkpointIndex: this.lapTracker.checkpointIndex,
       position: rank.positions.get(this.myUserId) ?? 1,
       finished: this.lapTracker.finished,
+      vehicleId: this.myVehicle.id,
     };
     try {
       if (this.stateId) {

@@ -1,4 +1,5 @@
 import { circleVsAabb, circleVsCircle, getTrack, type TrackData, type Vec2 } from "./track";
+import type { VehicleStats } from "./vehicles";
 import { PUDDLE_SPEED_KEEP, PUDDLE_STEER_BOOST } from "./powerups";
 
 /** Tunable truck physics constants (world units, seconds). */
@@ -45,6 +46,8 @@ export interface StepOptions {
   airborne?: boolean;
   /** True on a slippery puddle: steering amplifies and the speed damps. */
   slip?: boolean;
+  /** Vehicle stat modifiers (Phase 12): multiplicative over the base constants. */
+  vehicle?: VehicleStats;
 }
 
 /**
@@ -64,11 +67,12 @@ export function stepTruck(
   options: StepOptions = {},
 ): TruckState {
   let { speed } = state;
-  const maxSpeed = TRUCK_MAX_SPEED * (options.maxSpeedMultiplier ?? 1);
+  const vehicle = options.vehicle;
+  const maxSpeed = TRUCK_MAX_SPEED * (options.maxSpeedMultiplier ?? 1) * (vehicle?.maxSpeed ?? 1);
 
   // Longitudinal forces.
   if (input.throttle > 0) {
-    speed = Math.min(speed + TRUCK_ACCEL * input.throttle * dt, maxSpeed);
+    speed = Math.min(speed + TRUCK_ACCEL * (vehicle?.accel ?? 1) * input.throttle * dt, maxSpeed);
   } else if (input.throttle < 0) {
     if (speed > 0) {
       speed = Math.max(speed - TRUCK_BRAKE * -input.throttle * dt, 0);
@@ -88,7 +92,8 @@ export function stepTruck(
   const dir = speed >= 0 ? 1 : -1;
   const steerBoost = options.slip ? PUDDLE_STEER_BOOST : 1;
   const heading =
-    state.heading + input.steer * TRUCK_TURN_RATE * speedFactor * dir * steerBoost * dt;
+    state.heading +
+    input.steer * TRUCK_TURN_RATE * (vehicle?.turn ?? 1) * speedFactor * dir * steerBoost * dt;
   if (options.slip) speed *= Math.pow(PUDDLE_SPEED_KEEP, dt * 60);
 
   // Integrate position along the heading. Forward is -z at heading 0.

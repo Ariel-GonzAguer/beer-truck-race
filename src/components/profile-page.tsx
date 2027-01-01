@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { pb, playerStatsSchema, raceResultSchema } from "../lib/pb";
+import { pb, playerStatsSchema, raceResultSchema, userSchema, type GameUser } from "../lib/pb";
+import { VEHICLE_IDS, VEHICLES } from "../game/vehicles";
 import { useAuthStore } from "../stores/use-auth-store";
 import { IconAlert, IconClock, IconFinish, IconPodium, IconTrophy, IconWheel } from "./icons";
 
@@ -34,10 +35,34 @@ export default function ProfilePage() {
   const refresh = useAuthStore((s) => s.refresh);
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [vehicle, setVehicle] = useState<GameUser["vehicleId"]>("truck");
+  const [savingVehicle, setSavingVehicle] = useState(false);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Sync the local vehicle choice with the signed-in user's record.
+  useEffect(() => {
+    if (authUser) {
+      const parsed = userSchema.safeParse(pb.authStore.record);
+      setVehicle(parsed.success ? parsed.data.vehicleId : "truck");
+    }
+  }, [authUser]);
+
+  const onVehicleChange = async (vehicleId: GameUser["vehicleId"]) => {
+    if (!authUser || savingVehicle) return;
+    setSavingVehicle(true);
+    setVehicle(vehicleId); // optimistic
+    try {
+      await pb.collection("users").update(authUser.id, { vehicleId });
+      await refresh(); // re-auth + update the store user
+    } catch {
+      setVehicle(authUser.vehicleId); // roll back on failure
+    } finally {
+      setSavingVehicle(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -139,6 +164,29 @@ export default function ProfilePage() {
           {data.name} · brewery yard veteran
         </p>
       </header>
+
+      {/* Phase 12: pick the ride for your next race. */}
+      <section className="card flex flex-col gap-3 p-5" data-testid="profile-vehicle">
+        <label className="field-label">
+          Your ride
+          <select
+            value={vehicle}
+            onChange={(e) => void onVehicleChange(e.target.value as GameUser["vehicleId"])}
+            disabled={savingVehicle}
+            className="field"
+            data-testid="vehicle-select"
+          >
+            {VEHICLE_IDS.map((id) => (
+              <option key={id} value={id}>
+                {VEHICLES[id].name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-[var(--brewpub-chalk-dim)]">
+          {VEHICLES[vehicle].name} · balanced within ±10% of the fleet. Applies to your next race.
+        </p>
+      </section>
 
       <section
         className="card grid grid-cols-2 gap-px overflow-hidden sm:grid-cols-4"

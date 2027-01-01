@@ -1,4 +1,5 @@
 import type { RaceState } from "../lib/pb";
+import { DEFAULT_VEHICLE, type VehicleId } from "./vehicles";
 
 /** Interpolation buffer delay (remote states are rendered this far in the past). */
 export const INTERP_DELAY_MS = 100;
@@ -16,6 +17,8 @@ export interface RemoteSample {
   checkpointIndex: number;
   position: number;
   finished: boolean;
+  /** Vehicle id of the remote rider (Phase 12); defaults to the base truck. */
+  vehicleId: VehicleId;
   /** Local receive time (performance.now-style ms). */
   t: number;
 }
@@ -29,6 +32,7 @@ export interface RemoteView {
   checkpointIndex: number;
   position: number;
   finished: boolean;
+  vehicleId: VehicleId;
   disconnected: boolean;
 }
 
@@ -86,6 +90,7 @@ export function createRemoteTruck() {
           checkpointIndex: b.checkpointIndex,
           position: b.position,
           finished: b.finished,
+          vehicleId: b.vehicleId,
           disconnected: now - lastSeen > DISCONNECT_MS,
         };
       }
@@ -108,5 +113,6 @@ export function sampleFromState(state: RaceState): Omit<RemoteSample, "t"> {
     checkpointIndex: state.checkpointIndex,
     position: state.position,
     finished: state.finished,
+    vehicleId: state.vehicleId ?? DEFAULT_VEHICLE,
   };
 }

@@ -1,5 +1,6 @@
 import { progressLap, type LapState } from "./lap-tracker";
 import { type TrackData, type Vec2 } from "./track";
+import type { VehicleStats } from "./vehicles";
 import { stepTruck, TRUCK_MAX_SPEED, type TruckInput, type TruckState } from "./truck-physics";
 
 /** Fraction of TRUCK_MAX_SPEED at which a bot cruises on straights. */
@@ -51,6 +52,8 @@ export interface BotDriver extends LapState {
    * never keep lapping beyond LAPS_TO_FINISH.
    */
   stopAtMs: number;
+  /** Vehicle modifiers for this bot (Phase 12); defaults to the base truck. */
+  vehicle: VehicleStats;
 }
 
 /**
@@ -63,6 +66,8 @@ export function createBot(args: {
   seed: number;
   slot: number;
   spawn: Vec2 & { heading: number };
+  /** Vehicle modifiers for this bot (Phase 12); defaults to the base truck. */
+  vehicle?: VehicleStats;
 }): BotDriver {
   const rnd = mulberry32(args.seed + args.slot * 7919);
   const cruise = TRUCK_MAX_SPEED * (CRUISE_MIN + rnd() * (CRUISE_MAX - CRUISE_MIN));
@@ -79,6 +84,7 @@ export function createBot(args: {
     bestLapMs: null,
     totalTimeMs: 0,
     stopAtMs: 0,
+    vehicle: args.vehicle ?? { maxSpeed: 1, accel: 1, turn: 1 },
   };
 }
 
@@ -274,7 +280,7 @@ export function stepBot(
     return { driver: moved, lapCompleted: false, finished: true };
   }
   const input = botInput(bot, track);
-  const state = stepTruck(bot.state, input, track, dt, { airborne });
+  const state = stepTruck(bot.state, input, track, dt, { airborne, vehicle: bot.vehicle });
 
   const prevLap: LapState = {
     lap: bot.lap,

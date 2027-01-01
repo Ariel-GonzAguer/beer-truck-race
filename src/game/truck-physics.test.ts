@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BREWERY_YARD, GRAND_CIRCUIT, HOPS_HILLS, getTrack } from "./track";
+import { VEHICLES } from "./vehicles";
 import {
   TRUCK_BRAKE,
   TRUCK_MAX_SPEED,
@@ -127,6 +128,39 @@ describe("stepTruck", () => {
     expect(s.x).toBeLessThanOrEqual(BREWERY_YARD.bounds.maxX + 0.01);
     expect(s.z).toBeGreaterThanOrEqual(BREWERY_YARD.bounds.minZ - 0.01);
     expect(s.z).toBeLessThanOrEqual(BREWERY_YARD.bounds.maxZ + 0.01);
+  });
+
+  it("vehicle modifiers change top speed, accel and turn within ±10%", () => {
+    const MAX = TRUCK_MAX_SPEED;
+    // Heading PI drives +z: 75 free units so 2 s at top speed never hits a wall.
+    const start = { ...START, heading: Math.PI };
+    const base = drive({ ...start }, 0, 1, 2);
+
+    // Beer car: +8% top speed.
+    const car = drive({ ...start }, 0, 1, 2, { vehicle: VEHICLES["beer-car"].stats });
+    expect(car.speed).toBeCloseTo(MAX * 1.08, 0);
+    expect(car.speed).toBeGreaterThan(base.speed);
+
+    // Delivery moto: -10% top speed but +10% accel (faster off the line).
+    const moto = drive({ ...start }, 0, 1, 0.5, { vehicle: VEHICLES["delivery-moto"].stats });
+    const baseHalf = drive({ ...start }, 0, 1, 0.5);
+    expect(moto.speed).toBeGreaterThan(baseHalf.speed);
+
+    // Delivery van: +5% top speed, -10% accel.
+    const van = drive({ ...start }, 0, 1, 2, { vehicle: VEHICLES["delivery-van"].stats });
+    expect(van.speed).toBeCloseTo(MAX * 1.05, 0);
+    expect(van.speed).toBeGreaterThan(base.speed);
+  });
+
+  it("vehicle turn modifiers scale the steering rate", () => {
+    // Kart turns ~8% faster than the truck over the same straight.
+    const truckTurn = drive({ ...START, speed: 10 }, 1, 1, 0.5);
+    const kartTurn = drive({ ...START, speed: 10 }, 1, 1, 0.5, {
+      vehicle: VEHICLES["barrel-kart"].stats,
+    });
+    expect(Math.abs(kartTurn.heading - START.heading)).toBeGreaterThan(
+      Math.abs(truckTurn.heading - START.heading),
+    );
   });
 
   it("hops-hills rows slow the truck to a crawl but let it through", () => {
