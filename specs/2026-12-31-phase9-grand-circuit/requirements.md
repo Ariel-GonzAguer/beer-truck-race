@@ -12,10 +12,10 @@ La carrera por defecto (local y online) se corre en una pista extensa con curvas
 
 **Acceptance criteria**:
 
-- [ ] Existe una pista nueva con bounds ~2x el yard actual, al menos 4 curvas (incluidas curvas en S y una horquilla) y tramos rectos largos, definida en `src/game/track.ts` como datos (sin lógica ad-hoc en la escena).
-- [ ] La geometría viaja en `TrackData`: lista de strips de asfalto (posición, tamaño, ángulo), paredes (AABBs, con cadenas cortas en curvas), obstáculos/solids, ramps, checkpoints (>= 4), gates visuales, spawn, botSpawns (8 slots), ruta de bots y pads de power-up, todos por pista.
-- [ ] `getTrack(id)` devuelve la pista por id; la carrera online usa `races.trackId` y la local permite elegir pista por query param (`?track=`), con `grand-circuit` como default y `brewery-yard` disponible.
-- [ ] La ruta de bots, los pads de power-up y el minimapa se leen de la pista activa (ya no del const de módulo ni del ring hardcodeado).
+- [x] Existe una pista nueva con bounds ~2x el yard actual, al menos 4 curvas (incluidas curvas en S y una horquilla) y tramos rectos largos, definida en `src/game/track.ts` como datos (sin lógica ad-hoc en la escena).
+- [x] La geometría viaja en `TrackData`: lista de strips de asfalto (posición, tamaño, ángulo), paredes (AABBs, con cadenas cortas en curvas), obstáculos/solids, ramps, checkpoints (>= 4), gates visuales, spawn, botSpawns (8 slots), ruta de bots y pads de power-up, todos por pista.
+- [x] `getTrack(id)` devuelve la pista por id; la carrera online usa `races.trackId` y la local permite elegir pista por query param (`?track=`), con `grand-circuit` como default y `brewery-yard` disponible.
+- [x] La ruta de bots, los pads de power-up y el minimapa se leen de la pista activa (ya no del const de módulo ni del ring hardcodeado).
 
 ### REQ-002 — Bots, vueltas y sync correctos en la pista nueva
 
@@ -23,10 +23,10 @@ El loop de carrera funciona completo en el trazado con curvas: bots, laps, check
 
 **Acceptance criteria**:
 
-- [ ] Los bots siguen la ruta de la pista activa (waypoints densos en curvas): en 3 vueltas no cortan el infield ni se traban en las horquillas (verificación manual + test unitario del seguimiento de ruta).
-- [ ] Las 8 posiciones de grilla y hasta 7 bots arrancan detrás del arco, en fila, sin solaparse.
-- [ ] El lap tracker completa vueltas cruzando el arco hacia adelante tras los checkpoints en orden; con >= 4 checkpoints el valor `checkpointIndex = checkpoints.length` sigue publicándose sin ser rechazado (zod `raceStateSchema.checkpointIndex` y campo PB ampliados al máximo del nuevo track).
-- [ ] Una carrera online publica `lap`/`checkpointIndex`/`position`/`finished` correctos en `race_states` durante toda la vuelta (incluido el tramo final) sin errores de validación.
+- [x] Los bots siguen la ruta de la pista activa (waypoints densos en curvas): en 3 vueltas no cortan el infield ni se traban en las horquillas (verificación manual + test unitario del seguimiento de ruta).
+- [x] Las 8 posiciones de grilla y hasta 7 bots arrancan detrás del arco, en fila, sin solaparse.
+- [x] El lap tracker completa vueltas cruzando el arco hacia adelante tras los checkpoints en orden; con >= 4 checkpoints el valor `checkpointIndex = checkpoints.length` sigue publicándose sin ser rechazado (zod `raceStateSchema.checkpointIndex` y campo PB ampliados al máximo del nuevo track).
+- [x] Una carrera online publica `lap`/`checkpointIndex`/`position`/`finished` correctos en `race_states` durante toda la vuelta (incluido el tramo final) sin errores de validación.
 
 ### REQ-003 — Visual y minimapa generados desde los datos del track
 
@@ -34,10 +34,10 @@ La escena y el HUD pinta la pista activa sin hardcodes del ring.
 
 **Acceptance criteria**:
 
-- [ ] El asfalto se pinta desde los strips del track (planos rotados con `rotationY` para curvas), con líneas de borde por strip y repeticiones de textura ajustadas.
-- [ ] El arco de salida (meta + chequera), los chevrons de dirección y las rampas se ubican desde los datos del track activo.
-- [ ] El minimapa del HUD dibuja los strips de asfalto, rampas, obstáculos, pads, gates y la chequera de la pista activa; el marcador del jugador y de la meta coinciden con la vista 3D.
-- [ ] Nada de `ROAD_CENTER_X/Z`, `START_LINE_X` ni consts del ring quedan consumidos fuera de la definición de cada pista (las consts migran dentro de la data de cada pista).
+- [x] El asfalto se pinta desde los strips del track (planos rotados con `rotationY` para curvas), con líneas de borde por strip y repeticiones de textura ajustadas.
+- [x] El arco de salida (meta + chequera), los chevrons de dirección y las rampas se ubican desde los datos del track activo.
+- [x] El minimapa del HUD dibuja los strips de asfalto, rampas, obstáculos, pads, gates y la chequera de la pista activa; el marcador del jugador y de la meta coinciden con la vista 3D.
+- [x] Nada de `ROAD_CENTER_X/Z`, `START_LINE_X` ni consts del ring quedan consumidos fuera de la definición de cada pista (las consts migran dentro de la data de cada pista).
 
 ### REQ-004 — Rendimiento y jugabilidad
 
@@ -45,9 +45,9 @@ La pista extensa mantiene la calidad de juego actual.
 
 **Acceptance criteria**:
 
-- [ ] Carrera offline de 3 vueltas con 7 bots en la pista nueva: 60 FPS en desktop y jugable en 390×844 (mismo frame budget que el yard actual o mejor; sin freeze al cargar).
-- [ ] Ramps y power-ups funcionan en la pista nueva: las 4 rampas lanzan y aterrizan, los pads llenan el slot y los efectos aplican.
-- [ ] La física no cambia: misma `stepTruck`, colisiones y resolución entre trucks (las curvas son solo geometría de paredes).
+- [x] Carrera offline de 3 vueltas con 7 bots en la pista nueva: 60 FPS en desktop y jugable en 390×844 (mismo frame budget que el yard actual o mejor; sin freeze al cargar).
+- [x] Ramps y power-ups funcionan en la pista nueva: las 4 rampas lanzan y aterrizan, los pads llenan el slot y los efectos aplican.
+- [x] La física no cambia: misma `stepTruck`, colisiones y resolución entre trucks (las curvas son solo geometría de paredes).
 
 ## Assumptions
 

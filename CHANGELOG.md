@@ -1,6 +1,11 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=f02e9644a56a5b16b0ba8b29df1b39e22a5840 -->
+<!-- sdd-changelog:last-commit=6335ce5ceed2a6e28acfee20c9f2eaef9b9ee1ef -->
+
+## 2026-12-31
+
+- Phase 8 — Verificación de email obligatoria (authRule `verified = true` en PocketBase, SMTP por Nightmail con dominio verificado y link directo a /verify) y rediseño Brewpub nocturno de las pantallas con iconos SVG propios, controles táctiles de botones (dirección + GAS/REV + power-up), countdown 3-2-1 previo a la carrera, colisiones entre camiones con damp por impacto, stun de malta de 0.5 s, bots que estacionan al terminar y HUD móvil sin solapes. Fixes online: `race_states.checkpointIndex` max 7 (campo PB + zod), `races.botCount` max 7 (salas de 8 con 7 bots) y navegación de carrera con reintento para el joiner por código. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-31-phase8-email-verification)
+- Phase 9 — Circuito extenso grand-circuit (~2x, curvas en S y horquilla) como pista por defecto, definido 100% por datos (TrackData v2: strips de asfalto rotados, ruta de bots, pads y gates por pista): escena 3D y minimapa como renderers genéricos, pared física exterior en el hairpin, bots con recovery anti-descarrilamiento y carriles espaciados, damp de colisión solo en impactos reales (fix del bug preexistente de bots pegados a 0.8 u/s), checkpoints >= 4 con `race_states.checkpointIndex` max 7 y `?track=` QA para el yard viejo. Deploy productivo en https://beercarrace.gatorojolab.com (specs/2026-12-31-phase9-grand-circuit)
 
 ## 2026-12-31 (Phase 7)
 

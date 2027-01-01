@@ -1,7 +1,7 @@
 ---
-state: approved
+state: validated
 feature: phase9-grand-circuit
-branch: main
+branch: feature/phase8-closeout
 base: main
 updated: 2026-12-31
 blockers: []
@@ -21,4 +21,4 @@ Las transiciones las valida scripts/status.js. No editar state a mano por fuera 
 
 ## Próximos pasos
 
-- Implementar TASK-001..007 en orden (TrackData v2 primero, luego trazado, bots, schema, render, perf).
+- Batería final (typecheck/lint/test/build) y validación independiente (/sdd-dl-validate) de los VAL-001..009.
