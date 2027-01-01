@@ -1,6 +1,6 @@
 {
   "name": "beer-truck-race",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": "true",
   "type": "module",
   "scripts": {
@@ -14,7 +14,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "deploy:netlify": "node scripts/deploy-netlify.mjs",
-    "deploy:full": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify"
+    "release:patch": "node scripts/bump-version.mjs patch",
+    "release:minor": "node scripts/bump-version.mjs minor",
+    "release:major": "node scripts/bump-version.mjs major",
+    "security:audit": "node scripts/security-audit.mjs",
+    "security:headers": "node scripts/check-security-headers.mjs",
+    "security:full": "pnpm audit && pnpm security:audit && pnpm security:headers",
+    "deploy:full": "pnpm audit && pnpm security:audit && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify"
   },
   "dependencies": {
     "pocketbase": "^0.29.0",

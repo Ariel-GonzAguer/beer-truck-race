@@ -24,3 +24,14 @@
 
 - [x] 4.1. `pnpm build` emite `sw.js`, `offline.html`, `manifest.webmanifest`, `version.json` en la raíz pública del build y las páginas referencian `/assets/` hasheados.
 - [x] 4.2. Batería verde (typecheck, lint, format:check, test, build).
+
+## TASK-005 (REQ-005) — Scripts de release semver
+
+- [x] 5.1. `scripts/bump-version.mjs` (patch|minor|major): actualiza `src/constants/version.ts`, `package.json` y `public/version.json` (via `write-version.mjs`); git intacto.
+- [x] 5.2. Scripts npm `release:patch|minor|major`; verificado con bump patch de prueba (1.0.0 → 1.0.1 en los tres lugares) y revertido a 1.0.0.
+
+## TASK-006 (REQ-005) — Scripts de seguridad
+
+- [x] 6.1. `scripts/security-audit.mjs` (8 bloques: deps, archivos sensibles, secrets, headers netlify.toml como warning, cliente PB, function SSR + SW, .gitignore, consistencia de versiones) + `pnpm security:audit`.
+- [x] 6.2. `scripts/check-security-headers.mjs` contra el sitio desplegado (SITE_URL o default prod) + `pnpm security:headers`; `pnpm security:full` agrega audit + audit estático + headers.
+- [x] 6.3. `.gitignore` con `private/`; `deploy:full` arranca con `pnpm audit && pnpm security:audit`.
