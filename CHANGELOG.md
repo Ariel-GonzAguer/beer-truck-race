@@ -1,6 +1,10 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=6335ce5ceed2a6e28acfee20c9f2eaef9b9ee1ef -->
+<!-- sdd-changelog:last-commit=35da16e3ab8e96def79b251616628ac58bd743bb -->
+
+## 2027-01-01 (Phase 10)
+
+- Phase 10 — Dos pistas nuevas con tema por pista y selector del host: `neon-docks` (cyberpunk: asfalto húmedo con reflejos neón, skyline nocturno, acentos cian/magenta) y `hops-hills` (campo de lúpulo al atardecer con horquilla amplia y curva en S), ambas 100% por datos (TrackData: road strips rotados, route de bots, gates, ramps, pads y chevrons por pista). Selector de pista en la creación de sala con `rooms.trackId` en PocketBase (PATCH caliente + migración `1798833400_updated_rooms.js`), contrato `trackIdSchema` zod con fallback seguro a `grand-circuit`, badge de pista en la sala y race records con el trackId de la sala. Tema visual por pista (piso y cielo propios + luces + acento en HUD/minimapa). Agregados post-validación: hileras de lúpulo 3D en el infield (medio-sólidas: se atraviesan con fuerte freno, `ROW_SPEED_KEEP`), líneas de borde continuas derivadas de la route en las cuatro pistas, logo Gato Rojo Lab a pantalla completa en el conteo pre-carrera con números negros, y fin de los flashes de estado (`authReady` para las secciones protegidas y `countdownLive()` para el cover del conteo). QA local (desktop y 390×844) y online real en ambas pistas con race_results verificados; validación independiente 13/13 VAL. Pendiente de deploy productivo por Ariel (specs/2027-01-01-phase10-two-tracks)
 
 ## 2026-12-31
 

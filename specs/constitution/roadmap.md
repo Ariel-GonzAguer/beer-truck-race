@@ -60,10 +60,11 @@
 
 ## Phase 10 — Dos pistas nuevas
 
-- [ ] Selector de pista en la creación de sala (host); `races.trackId` ya existe (hoy va hardcodeado a `brewery-yard`).
-- [ ] Pista 2 y pista 3: "neon-docks" (estilo cyberpunk, reemplaza la propuesta "dockside", decisión de Ariel 2027-01-01) y "hops-hills" (laderas de lúpulo), assets nuevos por pista.
-- [ ] `getTrack(id)` por id + zod `trackId` con fallback seguro al default.
-- [ ] Validación manual: carrera online completa en cada pista nueva con bots.
+- [x] Selector de pista en la creación de sala (host); `rooms.trackId` en PocketBase (migración `1798833400`) + zod `trackIdSchema` con fallback seguro.
+- [x] Pista 2 y pista 3: "neon-docks" (estilo cyberpunk, reemplaza la propuesta "dockside", decisión de Ariel 2027-01-01) y "hops-hills" (laderas de lúpulo), assets nuevos por pista.
+- [x] Tema visual por pista (piso/cielo/luces/acento) + hileras de lúpulo 3D medio-sólidas y líneas de borde continuas (change log v2 de la spec).
+- [x] Logo Gato Rojo Lab a pantalla completa en el conteo y sin flashes de estado (change log v3/v4).
+- [x] Validación manual: carrera online completa en cada pista nueva con bots (race_results verificados).
 
 ## Phase 11 — UI videojera
 
