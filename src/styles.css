@@ -138,7 +138,7 @@ h3 {
     gap: 0.5rem;
     border-radius: 12px;
     border: 1px solid var(--brewpub-steel-dim);
-    background: transparent;
+    background: red;
     color: var(--brewpub-chalk);
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -154,7 +154,7 @@ h3 {
 
   .btn-ghost:not(:disabled):hover {
     border-color: var(--brewpub-amber);
-    color: var(--brewpub-amber);
+    color: black;
     transform: translateY(-1px);
   }
 
