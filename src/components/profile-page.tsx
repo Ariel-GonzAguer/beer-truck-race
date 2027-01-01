@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 
-import { pb, playerStatsSchema, raceResultSchema, userSchema, type GameUser } from "../lib/pb";
+import { pb, playerStatsSchema, raceResultSchema, type GameUser } from "../lib/pb";
 import { VEHICLE_IDS, VEHICLES } from "../game/vehicles";
 import { useAuthStore } from "../stores/use-auth-store";
+import { VehiclePreview } from "./vehicle-preview";
 import { IconAlert, IconClock, IconFinish, IconPodium, IconTrophy, IconWheel } from "./icons";
 
 function medal(position: number): string | null {
@@ -42,11 +43,15 @@ export default function ProfilePage() {
     void refresh();
   }, [refresh]);
 
-  // Sync the local vehicle choice with the signed-in user's record.
+  // Sync the local vehicle choice with the signed-in user's record. While the
+  // PB field does not exist yet (pre-migration), the record has no vehicleId:
+  // never clobber an optimistic selection with the zod fallback.
   useEffect(() => {
-    if (authUser) {
-      const parsed = userSchema.safeParse(pb.authStore.record);
-      setVehicle(parsed.success ? parsed.data.vehicleId : "truck");
+    if (!authUser) return;
+    const raw = pb.authStore.record as Record<string, unknown> | null;
+    const rawId = raw?.vehicleId;
+    if (typeof rawId === "string" && (VEHICLE_IDS as readonly string[]).includes(rawId)) {
+      setVehicle(rawId as GameUser["vehicleId"]);
     }
   }, [authUser]);
 
@@ -165,8 +170,9 @@ export default function ProfilePage() {
         </p>
       </header>
 
-      {/* Phase 12: pick the ride for your next race. */}
+      {/* Phase 12: pick the ride for your next race (live 3D preview). */}
       <section className="card flex flex-col gap-3 p-5" data-testid="profile-vehicle">
+        <VehiclePreview vehicleId={vehicle} />
         <label className="field-label">
           Your ride
           <select
