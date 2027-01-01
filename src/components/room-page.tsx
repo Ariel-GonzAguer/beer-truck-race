@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { TRACK_NAMES, getTrack } from "../game/track";
 import { pb, recordEventSchema, roomPlayerSchema, roomSchema, type Room } from "../lib/pb";
 import { useAuthStore } from "../stores/use-auth-store";
 import { useLobbyStore } from "../stores/use-lobby-store";
@@ -225,7 +226,7 @@ export default function RoomPage({ roomId }: { roomId: string }) {
     }
     const race = await pb.collection("races").create({
       room: roomId,
-      trackId: "grand-circuit",
+      trackId: getTrack(room.trackId).id,
       status: "pending",
       botSeed,
       botCount,
@@ -273,6 +274,12 @@ export default function RoomPage({ roomId }: { roomId: string }) {
           <div className="flex items-center gap-3">
             <span className="text-sm text-[var(--brewpub-chalk-dim)]">
               {seats.length}/{room.maxPlayers} players
+            </span>
+            <span
+              className="rounded-md border border-[rgba(245,166,35,0.35)] px-2 py-0.5 text-xs uppercase tracking-[0.08em] text-[var(--brewpub-amber)]"
+              data-testid="room-track"
+            >
+              {TRACK_NAMES[getTrack(room.trackId).id]}
             </span>
             <span className="chalk-tag">
               <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--brewpub-steel)]">

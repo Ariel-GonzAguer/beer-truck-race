@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import type { TrackId } from "../game/track";
 import { pb, roomPlayerSchema, roomSchema, type Room, type RoomPlayer } from "../lib/pb";
 
 interface LobbyState {
@@ -8,7 +9,13 @@ interface LobbyState {
   occupancy: Record<string, number>;
   error: string | null;
   loadRooms: () => Promise<void>;
-  createRoom: (name: string, maxPlayers: number, botsFill: boolean, code: string) => Promise<Room>;
+  createRoom: (
+    name: string,
+    maxPlayers: number,
+    botsFill: boolean,
+    code: string,
+    trackId: TrackId,
+  ) => Promise<Room>;
   joinByCode: (code: string) => Promise<{ room: Room } | { error: string }>;
   joinRoom: (roomId: string) => Promise<{ ok: boolean; error?: string }>;
   leaveRoom: (roomId: string, userId: string) => Promise<void>;
@@ -46,7 +53,7 @@ export const useLobbyStore = create<LobbyState>((set, get) => ({
     }
   },
 
-  createRoom: async (name, maxPlayers, botsFill, code) => {
+  createRoom: async (name, maxPlayers, botsFill, code, trackId) => {
     const user = pb.authStore.record;
     if (!user) throw new Error("Not signed in");
     const room = await pb.collection("rooms").create({
@@ -56,6 +63,7 @@ export const useLobbyStore = create<LobbyState>((set, get) => ({
       maxPlayers,
       botsFill,
       code,
+      trackId,
     });
     const parsed = roomSchema.safeParse(room);
     if (!parsed.success) throw new Error("Invalid room response");

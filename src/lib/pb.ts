@@ -1,6 +1,8 @@
 import PocketBase from "pocketbase";
 import { z } from "zod";
 
+import { DEFAULT_TRACK, TRACK_IDS } from "../game/track";
+
 /**
  * Central PocketBase client for beer-truck-race.
  * The base URL comes from the environment (Vite-style env vars in Waku).
@@ -26,6 +28,17 @@ export const userSchema = z.object({
 });
 export type GameUser = z.infer<typeof userSchema>;
 
+/**
+ * Track id accepted from API/realtime records: known ids pass through,
+ * unknown or missing values fall back to the default track instead of
+ * failing the whole record parse.
+ *
+ * @example
+ * trackIdSchema.parse("neon-docks"); // "neon-docks"
+ * trackIdSchema.parse("nope"); // "grand-circuit"
+ */
+export const trackIdSchema = z.enum(TRACK_IDS).catch(DEFAULT_TRACK);
+
 /** A racing room created by a host. */
 export const roomSchema = z.object({
   id: z.string(),
@@ -35,6 +48,7 @@ export const roomSchema = z.object({
   maxPlayers: z.number().int().min(2).max(8),
   botsFill: z.boolean(),
   code: z.string().length(6).optional(),
+  trackId: trackIdSchema,
   created: z.string(),
   updated: z.string(),
 });
@@ -55,7 +69,7 @@ export type RoomPlayer = z.infer<typeof roomPlayerSchema>;
 export const raceSchema = z.object({
   id: z.string(),
   room: z.string(),
-  trackId: z.string(),
+  trackId: trackIdSchema,
   status: z.enum(["pending", "running", "finished"]),
   botSeed: z.number().int().min(0).optional(),
   botCount: z.number().int().min(0).max(7).optional(),

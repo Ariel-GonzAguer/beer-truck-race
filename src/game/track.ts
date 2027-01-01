@@ -76,9 +76,33 @@ export interface CheckpointGate {
   posts: [Vec2, Vec2];
 }
 
+/** Visual theme of a track: floor/sky textures, lights and accent color. */
+export interface TrackTheme {
+  /** Texture key used in the scene for the floor (field) image. */
+  floorKey: string;
+  /** Public path of the floor texture (preloaded into `floorKey`). */
+  floorSrc: string;
+  /** Texture key used for the sky panorama. */
+  skyKey: string;
+  /** Public path of the sky texture (preloaded into `skyKey`). */
+  skySrc: string;
+  /** Floor texture repeat across x and z. */
+  floorRepeat: [number, number];
+  /** Ambient light color. */
+  ambient: number;
+  /** Directional light (sun/neon) color. */
+  sun: number;
+  /** Fog color. */
+  fog: number;
+  /** Accent color for HUD labels of this track. */
+  accent: number;
+}
+
 export interface TrackData {
   /** Track id (matches races.trackId; getTrack falls back to the default). */
-  id: string;
+  id: TrackId;
+  /** Visual theme (floor/sky textures, lights and HUD accent). */
+  theme: TrackTheme;
   /** Outer bounds of the drivable floor (oak wall ring). */
   bounds: AABB;
   /** Asphalt width (world units), constant across the whole track. */
@@ -316,8 +340,22 @@ const YARD_ROUTE: Vec2[] = [
   { x: 10, z: -YARD_CZ }, // across the finish strip
 ];
 
+/** Shared theme of the two original brewpub tracks (warm dusk yard). */
+const DUSK_THEME: TrackTheme = {
+  floorKey: "tex-grass",
+  floorSrc: "/sprites/ground-grass.jpg",
+  skyKey: "sky-dusk",
+  skySrc: "/sprites/sky-dusk.jpg",
+  floorRepeat: [10, 7],
+  ambient: 0x4a3d2a,
+  sun: 0xffd9a0,
+  fog: 0x241c10,
+  accent: 0xf5a623,
+};
+
 export const BREWERY_YARD: TrackData = {
   id: "brewery-yard",
+  theme: DUSK_THEME,
   bounds: {
     minX: -YARD_HX,
     minZ: -YARD_HZ,
@@ -501,6 +539,7 @@ const GRAND_GATES: CheckpointGate[] = [
 
 export const GRAND_CIRCUIT: TrackData = {
   id: "grand-circuit",
+  theme: DUSK_THEME,
   bounds: {
     minX: -GRAND_HX,
     minZ: -GRAND_HZ,
@@ -590,21 +629,389 @@ export const GRAND_CIRCUIT: TrackData = {
   ],
 };
 
+/* ------------------------------------------------------------------ */
+/* neon-docks: cyberpunk harbour ring (Phase 10)                       */
+/* ------------------------------------------------------------------ */
+
+const NEON_ROAD = 14;
+const NEON_GAP = NEON_ROAD / 2 + POST_CLEARANCE;
+
+/** Straight centerlines: south z=-60, east x=80, north z=30, west x=-80. */
+const N_SOUTH_Z = -60;
+const N_EAST_X = 80;
+const N_NORTH_Z = 30;
+const N_WEST_X = -80;
+
+/**
+ * Racing line, closed loop, driven: south (+x) -> east (+z) -> north (-x)
+ * with an S dip into the infield -> west (-z) -> close. Starts at (18,-60),
+ * ahead of the start/finish line (x = 6).
+ */
+const NEON_ROUTE: Vec2[] = [
+  ...linePoints({ x: 18, z: N_SOUTH_Z }, { x: 60, z: N_SOUTH_Z }, 14),
+  // SE corner (r 20): heading +x -> +z.
+  ...arcPoints(60, N_SOUTH_Z + 20, 20, -Math.PI / 2, 0, 5).slice(1),
+  ...linePoints({ x: N_EAST_X, z: -40 }, { x: N_EAST_X, z: N_NORTH_Z - 20 }, 14),
+  // NE corner (r 20): heading +z -> -x.
+  ...arcPoints(N_EAST_X - 20, N_NORTH_Z - 20, 20, 0, Math.PI / 2, 5).slice(1),
+  ...linePoints({ x: N_EAST_X - 20, z: N_NORTH_Z }, { x: 20, z: N_NORTH_Z }, 10),
+  // S dip into the infield (dense samples, opposite-sense curves).
+  { x: 12, z: 26 },
+  { x: 4, z: 21 },
+  { x: -6, z: 19 },
+  { x: -16, z: 21 },
+  { x: -24, z: 26 },
+  { x: -32, z: N_NORTH_Z },
+  ...linePoints({ x: -32, z: N_NORTH_Z }, { x: N_WEST_X + 20, z: N_NORTH_Z }, 9),
+  // NW corner (r 20): heading -x -> -z.
+  ...arcPoints(N_WEST_X + 20, N_NORTH_Z - 20, 20, Math.PI / 2, Math.PI, 5).slice(1),
+  ...linePoints({ x: N_WEST_X, z: 10 }, { x: N_WEST_X, z: -40 }, 14),
+  // SW closing corner (r 20): heading -z -> +x.
+  ...arcPoints(N_WEST_X + 20, N_SOUTH_Z + 20, 20, Math.PI, Math.PI * 1.5, 5).slice(1),
+  ...linePoints({ x: -60, z: N_SOUTH_Z }, { x: 15, z: N_SOUTH_Z }, 14),
+];
+
+const NEON_GATES: CheckpointGate[] = [
+  {
+    cp: 0,
+    color: 0xff3ea5, // magenta neon
+    heading: Math.PI, // driving +z
+    center: { x: N_EAST_X, z: -15 },
+    span: "x",
+    posts: [
+      { x: N_EAST_X - NEON_GAP, z: -15 },
+      { x: N_EAST_X + NEON_GAP, z: -15 },
+    ],
+  },
+  {
+    cp: 1,
+    color: 0x38e8ff, // cyan neon
+    heading: Math.PI / 2, // driving -x
+    center: { x: 50, z: N_NORTH_Z },
+    span: "z",
+    posts: [
+      { x: 50, z: N_NORTH_Z - NEON_GAP },
+      { x: 50, z: N_NORTH_Z + NEON_GAP },
+    ],
+  },
+  {
+    cp: 2,
+    color: 0xb46bff, // violet neon
+    heading: 0, // driving -z
+    center: { x: N_WEST_X, z: -32 },
+    span: "x",
+    posts: [
+      { x: N_WEST_X - NEON_GAP, z: -32 },
+      { x: N_WEST_X + NEON_GAP, z: -32 },
+    ],
+  },
+  {
+    cp: 3,
+    color: 0xffd23e, // sodium yellow
+    heading: -Math.PI / 2, // driving +x
+    // Last gate sits BEFORE the arch so the lap completes crossing the arch.
+    center: { x: -30, z: N_SOUTH_Z },
+    span: "z",
+    posts: [
+      { x: -30, z: N_SOUTH_Z - NEON_GAP },
+      { x: -30, z: N_SOUTH_Z + NEON_GAP },
+    ],
+  },
+];
+
+export const NEON_DOCKS: TrackData = {
+  id: "neon-docks",
+  theme: {
+    floorKey: "tex-floor-neon",
+    floorSrc: "/sprites/neon-floor.jpg",
+    skyKey: "sky-neon",
+    skySrc: "/sprites/neon-sky.jpg",
+    floorRepeat: [12, 8],
+    ambient: 0x232a44,
+    sun: 0x7fe6ff,
+    fog: 0x0b0f1c,
+    accent: 0xff3ea5,
+  },
+  bounds: { minX: -96, minZ: -76, maxX: 96, maxZ: 48 },
+  roadWidth: NEON_ROAD,
+  road: roadFromRoute([...NEON_ROUTE, NEON_ROUTE[0]!], NEON_ROAD),
+  // No tight hairpin on this layout: bounds block the truck, so no wall chains.
+  walls: [],
+  obstacles: [
+    { minX: 10, minZ: -20, maxX: 14, maxZ: -16 },
+    { minX: -36, minZ: -26, maxX: -32, maxZ: -22 },
+    { minX: -12, minZ: -46, maxX: -8, maxZ: -42 },
+    { minX: 38, minZ: -20, maxX: 42, maxZ: -16 },
+    { minX: -52, minZ: -10, maxX: -48, maxZ: -6 },
+  ],
+  solids: [
+    ...[-1, 1].map((sign) => boxAround(6, N_SOUTH_Z + sign * NEON_GAP, ARCH_POST_SIZE)),
+    ...NEON_GATES.flatMap((g) => g.posts.map((p) => boxAround(p.x, p.z, CP_POST_SIZE))),
+  ],
+  barrels: [
+    { x: 6.2, z: -16.6, r: 0.62 },
+    { x: 6.2, z: -19.4, r: 0.62 },
+    { x: -39.8, z: -25.4, r: 0.62 },
+    { x: -39.8, z: -22.6, r: 0.62 },
+    { x: -15.8, z: -45.4, r: 0.62 },
+    { x: -15.8, z: -42.6, r: 0.62 },
+    { x: 34.2, z: -16.6, r: 0.62 },
+    { x: 34.2, z: -19.4, r: 0.62 },
+    { x: -55.8, z: -7.4, r: 0.62 },
+    { x: -55.8, z: -4.6, r: 0.62 },
+  ],
+  ramps: [
+    { x: 45, z: N_SOUTH_Z, halfLen: 3, halfWid: 2.5, dir: "e", height: 2.4 },
+    { x: N_EAST_X, z: -28, halfLen: 3, halfWid: 2.5, dir: "s", height: 2.1 },
+    { x: 34, z: N_NORTH_Z, halfLen: 3, halfWid: 2.5, dir: "w", height: 2.4 },
+    { x: N_WEST_X, z: -16, halfLen: 3, halfWid: 2.5, dir: "n", height: 2.1 },
+  ],
+  checkpoints: NEON_GATES.map((g) => ({ ...g.center })),
+  checkpointGates: NEON_GATES,
+  spawn: { x: 0, z: N_SOUTH_Z, heading: -Math.PI / 2 },
+  botSpawns: [
+    { x: -4, z: N_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -4, z: N_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -8, z: N_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -8, z: N_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -12, z: N_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -12, z: N_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -16, z: N_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -16, z: N_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+  ],
+  route: NEON_ROUTE,
+  pickups: [
+    { x: 28, z: N_SOUTH_Z }, // south straight (lupulo)
+    { x: N_EAST_X, z: 4 }, // east straight (malta)
+    { x: -46, z: N_NORTH_Z }, // north straight B (agua)
+    { x: N_WEST_X, z: -2 }, // west straight (levadura)
+  ],
+  chevrons: [
+    { x: -45, z: N_SOUTH_Z, angle: -Math.PI / 2 }, // south +x (before CP4 gate)
+    { x: N_EAST_X, z: -34, angle: Math.PI }, // east +z
+    { x: 56, z: N_NORTH_Z, angle: Math.PI / 2 }, // north -x
+    { x: N_WEST_X, z: 2, angle: 0 }, // west -z
+    { x: 14, z: 26, angle: 1.06 }, // S dip approach (+x, +z)
+    { x: -24, z: 25, angle: 2.03 }, // S dip exit (-x, +z)
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* hops-hills: sunset hop fields with a wide hairpin (Phase 10)        */
+/* ------------------------------------------------------------------ */
+
+const HOPS_ROAD = 14;
+const HOPS_GAP = HOPS_ROAD / 2 + POST_CLEARANCE;
+
+/** Straight centerlines: south z=-55, east x=75, north z=35, west x=-75. */
+const H_SOUTH_Z = -55;
+const H_EAST_X = 75;
+const H_NORTH_Z = 35;
+const H_WEST_X = -75;
+
+/**
+ * Racing line, closed loop, driven: south (+x) -> east (+z) -> north (-x)
+ * with an S dip -> wide hairpin NW (r 20) -> west (-z) -> close.
+ */
+const HOPS_ROUTE: Vec2[] = [
+  ...linePoints({ x: 18, z: H_SOUTH_Z }, { x: 55, z: H_SOUTH_Z }, 14),
+  // SE corner (r 20): heading +x -> +z.
+  ...arcPoints(55, H_SOUTH_Z + 20, 20, -Math.PI / 2, 0, 5).slice(1),
+  ...linePoints({ x: H_EAST_X, z: -35 }, { x: H_EAST_X, z: H_NORTH_Z - 20 }, 14),
+  // NE corner (r 20): heading +z -> -x.
+  ...arcPoints(H_EAST_X - 20, H_NORTH_Z - 20, 20, 0, Math.PI / 2, 5).slice(1),
+  ...linePoints({ x: 55, z: H_NORTH_Z }, { x: 20, z: H_NORTH_Z }, 10),
+  // S dip into the infield.
+  { x: 10, z: 31 },
+  { x: 0, z: 27 },
+  { x: -10, z: 27 },
+  { x: -20, z: 32 },
+  { x: -26, z: H_NORTH_Z },
+  ...linePoints({ x: -26, z: H_NORTH_Z }, { x: H_WEST_X + 20, z: H_NORTH_Z }, 9),
+  // Wide hairpin (r 20): heading -x -> -z.
+  ...arcPoints(H_WEST_X + 20, H_NORTH_Z - 20, 20, Math.PI / 2, Math.PI, 4).slice(1),
+  ...linePoints({ x: H_WEST_X, z: 15 }, { x: H_WEST_X, z: -35 }, 12),
+  // SW closing corner (r 20): heading -z -> +x.
+  ...arcPoints(H_WEST_X + 20, H_SOUTH_Z + 20, 20, Math.PI, Math.PI * 1.5, 5).slice(1),
+  ...linePoints({ x: -55, z: H_SOUTH_Z }, { x: 15, z: H_SOUTH_Z }, 14),
+];
+
+/** Hairpin arc points (outer wall chain + barrel line hug the edge). */
+const H_HOPS_HAIRPIN = arcPoints(H_WEST_X + 20, H_NORTH_Z - 20, 20, Math.PI / 2, Math.PI, 4);
+
+const HOPS_GATES: CheckpointGate[] = [
+  {
+    cp: 0,
+    color: 0xf5a623, // amber
+    heading: Math.PI, // driving +z
+    center: { x: H_EAST_X, z: -5 },
+    span: "x",
+    posts: [
+      { x: H_EAST_X - HOPS_GAP, z: -5 },
+      { x: H_EAST_X + HOPS_GAP, z: -5 },
+    ],
+  },
+  {
+    cp: 1,
+    color: 0x9ad14b, // hop green
+    heading: Math.PI / 2, // driving -x
+    center: { x: 40, z: H_NORTH_Z },
+    span: "z",
+    posts: [
+      { x: 40, z: H_NORTH_Z - HOPS_GAP },
+      { x: 40, z: H_NORTH_Z + HOPS_GAP },
+    ],
+  },
+  {
+    cp: 2,
+    color: 0xd06845, // copper red
+    heading: 0, // driving -z
+    center: { x: H_WEST_X, z: -8 },
+    span: "x",
+    posts: [
+      { x: H_WEST_X - HOPS_GAP, z: -8 },
+      { x: H_WEST_X + HOPS_GAP, z: -8 },
+    ],
+  },
+  {
+    cp: 3,
+    color: 0x56b8e8, // steel blue
+    heading: -Math.PI / 2, // driving +x
+    center: { x: -30, z: H_SOUTH_Z },
+    span: "z",
+    posts: [
+      { x: -30, z: H_SOUTH_Z - HOPS_GAP },
+      { x: -30, z: H_SOUTH_Z + HOPS_GAP },
+    ],
+  },
+];
+
+export const HOPS_HILLS: TrackData = {
+  id: "hops-hills",
+  theme: {
+    floorKey: "tex-floor-hops",
+    floorSrc: "/sprites/hops-floor.jpg",
+    skyKey: "sky-hops",
+    skySrc: "/sprites/hops-sky.jpg",
+    floorRepeat: [9, 7],
+    ambient: 0x5a4630,
+    sun: 0xffb066,
+    fog: 0x3a2a18,
+    accent: 0x9ad14b,
+  },
+  bounds: { minX: -90, minZ: -72, maxX: 90, maxZ: 50 },
+  roadWidth: HOPS_ROAD,
+  road: roadFromRoute([...HOPS_ROUTE, HOPS_ROUTE[0]!], HOPS_ROAD),
+  // Wall hugs the OUTER edge of the wide hairpin only (inner walls trap bots).
+  walls: [...wallChain(H_HOPS_HAIRPIN, HOPS_ROAD / 2 + 1.6, 2.6, 1)],
+  obstacles: [
+    { minX: 10, minZ: -24, maxX: 14, maxZ: -20 },
+    { minX: -36, minZ: -14, maxX: -32, maxZ: -10 },
+    { minX: 34, minZ: -8, maxX: 38, maxZ: -4 },
+    { minX: -12, minZ: -38, maxX: -8, maxZ: -34 },
+  ],
+  solids: [
+    ...[-1, 1].map((sign) => boxAround(6, H_SOUTH_Z + sign * HOPS_GAP, ARCH_POST_SIZE)),
+    ...HOPS_GATES.flatMap((g) => g.posts.map((p) => boxAround(p.x, p.z, CP_POST_SIZE))),
+  ],
+  barrels: [
+    ...H_HOPS_HAIRPIN.flatMap((p) => {
+      const dx = p.x - (H_WEST_X + 20);
+      const dz = p.z - (H_NORTH_Z - 20);
+      const len = Math.hypot(dx, dz) || 1;
+      const off = HOPS_ROAD / 2 + 2.4;
+      return [{ x: p.x + (dx / len) * off, z: p.z + (dz / len) * off, r: 0.62 }];
+    }),
+    { x: 6.2, z: -23.4, r: 0.62 },
+    { x: 6.2, z: -20.6, r: 0.62 },
+    { x: -39.8, z: -13.4, r: 0.62 },
+    { x: -39.8, z: -10.6, r: 0.62 },
+    { x: 30.2, z: -7.4, r: 0.62 },
+    { x: 30.2, z: -4.6, r: 0.62 },
+    { x: -15.8, z: -37.4, r: 0.62 },
+    { x: -15.8, z: -34.6, r: 0.62 },
+  ],
+  ramps: [
+    { x: 40, z: H_SOUTH_Z, halfLen: 3, halfWid: 2.5, dir: "e", height: 2.4 },
+    { x: H_EAST_X, z: -22, halfLen: 3, halfWid: 2.5, dir: "s", height: 2.1 },
+    { x: -42, z: H_NORTH_Z, halfLen: 3, halfWid: 2.5, dir: "w", height: 2.4 },
+    { x: H_WEST_X, z: -22, halfLen: 3, halfWid: 2.5, dir: "n", height: 2.1 },
+  ],
+  checkpoints: HOPS_GATES.map((g) => ({ ...g.center })),
+  checkpointGates: HOPS_GATES,
+  spawn: { x: 0, z: H_SOUTH_Z, heading: -Math.PI / 2 },
+  botSpawns: [
+    { x: -4, z: H_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -4, z: H_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -8, z: H_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -8, z: H_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -12, z: H_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -12, z: H_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+    { x: -16, z: H_SOUTH_Z + 2.5, heading: -Math.PI / 2 },
+    { x: -16, z: H_SOUTH_Z - 2.5, heading: -Math.PI / 2 },
+  ],
+  route: HOPS_ROUTE,
+  pickups: [
+    { x: 30, z: H_SOUTH_Z }, // south straight (lupulo)
+    { x: H_EAST_X, z: 8 }, // east straight (malta)
+    { x: -32, z: H_NORTH_Z }, // north straight B (agua)
+    { x: H_WEST_X, z: 4 }, // west straight (levadura)
+  ],
+  chevrons: [
+    { x: -40, z: H_SOUTH_Z, angle: -Math.PI / 2 }, // south +x (before CP4 gate)
+    { x: H_EAST_X, z: -30, angle: Math.PI }, // east +z
+    { x: 50, z: H_NORTH_Z, angle: Math.PI / 2 }, // north -x
+    { x: H_WEST_X, z: 10, angle: 0 }, // west -z
+    { x: 16, z: 33, angle: 1.19 }, // S dip approach (+x, +z)
+    { x: -23, z: 32, angle: 2.03 }, // S dip exit (-x, +z)
+    { x: -50, z: H_NORTH_Z, angle: Math.PI / 2 }, // hairpin approach (-x)
+  ],
+};
+
 /** Track ids accepted by the UI/query params (zod stays lenient with fallback). */
-export const TRACK_IDS = ["grand-circuit", "brewery-yard"] as const;
+export const TRACK_IDS = ["grand-circuit", "neon-docks", "hops-hills", "brewery-yard"] as const;
 export type TrackId = (typeof TRACK_IDS)[number];
 export const DEFAULT_TRACK: TrackId = "grand-circuit";
+/** Tracks offered to the host when creating a room (brewery-yard is QA only). */
+export const SELECTABLE_TRACK_IDS = ["grand-circuit", "neon-docks", "hops-hills"] as const;
+/** Human-readable names for HUD, minimap and room labels. */
+export const TRACK_NAMES: Record<TrackId, string> = {
+  "grand-circuit": "Grand Circuit",
+  "neon-docks": "Neon Docks",
+  "hops-hills": "Hops Hills",
+  "brewery-yard": "Brewery Yard",
+};
+
+/**
+ * Returns true when `id` is one of the known track ids.
+ *
+ * @example
+ * isTrackId("neon-docks"); // true
+ * isTrackId("nope"); // false
+ */
+export function isTrackId(id: unknown): id is TrackId {
+  return typeof id === "string" && (TRACK_IDS as readonly string[]).includes(id);
+}
 
 /**
  * Returns the track by id, falling back to the default when unknown.
  *
  * @example
  * getTrack("brewery-yard").id; // "brewery-yard"
+ * getTrack("neon-docks").id; // "neon-docks"
  * getTrack("nope").id; // "grand-circuit"
  */
 export function getTrack(id?: string): TrackData {
-  if (id === "brewery-yard") return BREWERY_YARD;
-  return GRAND_CIRCUIT;
+  switch (id) {
+    case "brewery-yard":
+      return BREWERY_YARD;
+    case "neon-docks":
+      return NEON_DOCKS;
+    case "hops-hills":
+      return HOPS_HILLS;
+    default:
+      return GRAND_CIRCUIT;
+  }
 }
 
 /* ------------------------------------------------------------------ */

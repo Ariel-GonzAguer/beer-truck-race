@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { pb } from "../lib/pb";
 import { getCountdown } from "../game/countdown";
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from "../game/powerups";
-import { POST_CLEARANCE, START_LINE_OFFSET, getTrack } from "../game/track";
+import { POST_CLEARANCE, START_LINE_OFFSET, TRACK_NAMES, getTrack } from "../game/track";
 import { LAPS_TO_FINISH } from "../game/lap-tracker";
 import { useRaceStore } from "../stores/use-race-store";
 
@@ -105,6 +105,8 @@ export function RaceHud({
   const powerUp = useRaceStore((s) => s.powerUp);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const track = getTrack(trackId);
+  /** Track accent color as CSS hex for the HUD labels. */
+  const accentHex = `#${track.theme.accent.toString(16).padStart(6, "0")}`;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -288,7 +290,9 @@ export function RaceHud({
           data-testid="race-results"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f5a623]">
-            {track.id.replace(/-/g, " ")} · {LAPS_TO_FINISH} laps complete
+            <span style={{ color: accentHex }}>
+            {TRACK_NAMES[track.id]} · {LAPS_TO_FINISH} laps complete
+          </span>
           </p>
           <h2
             id="race-results-title"
@@ -549,8 +553,11 @@ export function RaceHud({
           className="block h-28 w-28 rounded-xl sm:h-36 sm:w-36"
           data-testid="hud-minimap"
         />
-        <p className="pt-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-[#a9b8cb]">
-          {track.id.replace(/-/g, " ")}
+        <p
+          className="pt-1 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-[#a9b8cb]"
+          style={{ color: accentHex }}
+        >
+          <span data-testid="hud-track-name">{TRACK_NAMES[track.id]}</span>
         </p>
       </div>
 

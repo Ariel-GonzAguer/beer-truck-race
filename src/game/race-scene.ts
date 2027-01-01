@@ -174,8 +174,10 @@ export class RaceScene extends Phaser.Scene {
   preload(): void {
     // World textures (tileable, generated with nano banana) + power-up sprites
     // loaded UP FRONT so billboards never bind the missing texture.
-    if (!this.textures.exists("tex-grass"))
-      this.load.image("tex-grass", "/sprites/ground-grass.jpg");
+    // Floor and sky come from the active track's theme.
+    const theme = this.track.theme;
+    if (!this.textures.exists(theme.floorKey)) this.load.image(theme.floorKey, theme.floorSrc);
+    if (!this.textures.exists(theme.skyKey)) this.load.image(theme.skyKey, theme.skySrc);
     if (!this.textures.exists("tex-oak")) this.load.image("tex-oak", "/sprites/barrel-oak.jpg");
     if (!this.textures.exists("tex-crate")) this.load.image("tex-crate", "/sprites/crate-wood.jpg");
     if (!this.textures.exists("tex-cab")) this.load.image("tex-cab", "/sprites/truck-cab.jpg");
@@ -185,7 +187,6 @@ export class RaceScene extends Phaser.Scene {
       this.load.image("tex-finish-light", "/sprites/finish-light.jpg");
     if (!this.textures.exists("tex-finish-dark"))
       this.load.image("tex-finish-dark", "/sprites/finish-dark.jpg");
-    if (!this.textures.exists("sky-dusk")) this.load.image("sky-dusk", "/sprites/sky-dusk.jpg");
     for (const id of ["lupulo", "malta", "agua", "levadura"] as const) {
       const key = `pu-src-${id}`;
       if (!this.textures.exists(key)) this.load.image(key, POWERUPS[id].sprite);
@@ -202,16 +203,16 @@ export class RaceScene extends Phaser.Scene {
 
     const { width, height } = this.scale;
     this.world = this.add.world3D(width / 2, height / 2, width, height);
-    // Brewpub nocturno: warm taproom light over the yard.
-    this.world.setAmbientColor(0x4a3d2a);
-    this.world.setDirectionalLight(-0.5, -1, -0.35, 0xffd9a0, 1.15);
-    this.world.setFog(0x241c10, 50, 160);
-    // Sky: dusk panorama instead of a flat color.
-    this.world.setSky("sky-dusk");
+    // Lighting, fog, sky and floor all come from the active track's theme.
+    const theme = this.track.theme;
+    this.world.setAmbientColor(theme.ambient);
+    this.world.setDirectionalLight(-0.5, -1, -0.35, theme.sun, 1.15);
+    this.world.setFog(theme.fog, 50, 160);
+    this.world.setSky(theme.skyKey);
     // Shadows from the directional light (8 MB GPU at 1024).
     this.world.setShadows(60, 1024);
 
-    // Floor spanning the whole circuit: textured grass with repeat.
+    // Floor spanning the whole circuit: themed texture with repeat.
     const b = this.track.bounds;
     const floorW = b.maxX - b.minX;
     const floorD = b.maxZ - b.minZ;
@@ -222,7 +223,7 @@ export class RaceScene extends Phaser.Scene {
       floorW,
       floorD,
     );
-    floor.setTexture("tex-grass").setTextureRepeat(10, 7);
+    floor.setTexture(theme.floorKey).setTextureRepeat(theme.floorRepeat[0], theme.floorRepeat[1]);
 
     // Race track: asphalt laid as data-driven strips (straight or rotated),
     // so curves and multiple track shapes render from the same code path.

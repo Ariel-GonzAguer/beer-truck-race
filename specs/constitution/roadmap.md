@@ -61,7 +61,7 @@
 ## Phase 10 — Dos pistas nuevas
 
 - [ ] Selector de pista en la creación de sala (host); `races.trackId` ya existe (hoy va hardcodeado a `brewery-yard`).
-- [ ] Pista 2 y pista 3 con temas cerveceros (propuesta: muelle de carga "dockside" y laderas de lúpulo "hops-hills"), assets nuevos por pista.
+- [ ] Pista 2 y pista 3: "neon-docks" (estilo cyberpunk, reemplaza la propuesta "dockside", decisión de Ariel 2027-01-01) y "hops-hills" (laderas de lúpulo), assets nuevos por pista.
 - [ ] `getTrack(id)` por id + zod `trackId` con fallback seguro al default.
 - [ ] Validación manual: carrera online completa en cada pista nueva con bots.
 

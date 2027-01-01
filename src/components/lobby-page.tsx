@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { DEFAULT_TRACK, SELECTABLE_TRACK_IDS, TRACK_NAMES, type TrackId } from "../game/track";
 import { pb, recordEventSchema, roomSchema, type Room } from "../lib/pb";
 import { generateRoomCode, normalizeRoomCode } from "../lib/room-code";
 import { useLobbyStore } from "../stores/use-lobby-store";
@@ -38,6 +39,7 @@ export default function LobbyPage() {
   const [name, setName] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(8);
   const [botsFill, setBotsFill] = useState(true);
+  const [trackId, setTrackId] = useState<TrackId>(DEFAULT_TRACK);
   const [codeInput, setCodeInput] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,7 @@ export default function LobbyPage() {
     setBusy(true);
     setActionError(null);
     const attempt = async () => {
-      const room = await createRoom(name.trim(), maxPlayers, botsFill, generateRoomCode());
+      const room = await createRoom(name.trim(), maxPlayers, botsFill, generateRoomCode(), trackId);
       goToRoom(room.id);
     };
     try {
@@ -188,6 +190,21 @@ export default function LobbyPage() {
               placeholder="Friday night delivery"
             />
           </label>
+          <label className="field-label">
+            Track
+            <select
+              value={trackId}
+              onChange={(e) => setTrackId(e.target.value as TrackId)}
+              className="field"
+              data-testid="track-select"
+            >
+              {SELECTABLE_TRACK_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {TRACK_NAMES[id]}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="flex items-end gap-4">
             <label className="field-label w-24">
               Max players
@@ -267,7 +284,8 @@ export default function LobbyPage() {
                   {room.name}
                 </span>
                 <span className="text-xs text-[var(--brewpub-steel)]">
-                  Up to {room.maxPlayers} drivers · Code {room.code ?? "······"}
+                  Up to {room.maxPlayers} drivers · {TRACK_NAMES[room.trackId]} · Code{" "}
+                  {room.code ?? "······"}
                 </span>
               </span>
               <button
