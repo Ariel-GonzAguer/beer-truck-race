@@ -1,5 +1,5 @@
 ---
-state: validated
+state: merged
 feature: phase9-grand-circuit
 branch: feature/phase8-closeout
 base: main

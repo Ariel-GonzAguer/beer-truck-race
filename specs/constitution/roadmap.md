@@ -51,12 +51,12 @@
 
 ## Phase 9 — Circuito extenso con curvas
 
-- [ ] Nueva pista extensa con curvas (trazado ~2x del yard actual, curvas en S y horquilla) que reemplaza `brewery-yard` como pista por defecto; la vieja queda jugable para QA local.
-- [ ] Paredes de curvas como cadenas de AABBs (sin física nueva); ramps y power-up pads sobre los tramos rectos.
-- [ ] `BOT_ROUTE` con waypoints densos en las curvas: los bots no cortan el pasto ni se traban.
-- [ ] Checkpoints ≥ 4 con gates visuales propios; ampliar `checkpointIndex` (zod + campo PB) si hace falta.
-- [ ] Minimapa y arco de salida generados desde los datos del track (nada hardcodeado al ring actual).
-- [ ] Validación manual: 3 vueltas completas con 7 bots, ramps y power-ups; 60 FPS en 390×844.
+- [x] Nueva pista extensa con curvas (trazado ~2x del yard actual, curvas en S y horquilla) que reemplaza `brewery-yard` como pista por defecto; la vieja queda jugable para QA local.
+- [x] Paredes de curvas como cadenas de AABBs (sin física nueva); ramps y power-up pads sobre los tramos rectos.
+- [x] `BOT_ROUTE` con waypoints densos en las curvas: los bots no cortan el pasto ni se traban.
+- [x] Checkpoints ≥ 4 con gates visuales propios; ampliar `checkpointIndex` (zod + campo PB) si hace falta.
+- [x] Minimapa y arco de salida generados desde los datos del track (nada hardcodeado al ring actual).
+- [x] Validación manual: 3 vueltas completas con 7 bots, ramps y power-ups; 60 FPS en 390×844.
 
 ## Phase 10 — Dos pistas nuevas
 
