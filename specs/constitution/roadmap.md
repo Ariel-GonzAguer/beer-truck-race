@@ -17,7 +17,7 @@
 ## Phase 3 — Lobby, matchmaking y salas realtime
 
 - [x] Lobby con lista de salas abiertas, crear sala, unirse por código y salir.
-- [ ] Matchmaking: sala espera hasta 8 slots, rellena con bots si faltan humanos, y arranca cuando el host lanza (relleno de bots llega en Phase 5).
+- [x] Matchmaking: sala espera hasta 8 slots, rellena con bots si faltan humanos, y arranca cuando el host lanza (implementado en Phase 5: `botsFill` + `races.botCount`; evidencia en DB).
 - [x] `room_players` sincronizada por realtime: JOIN/LEAVE visibles en < 1 s.
 
 ## Phase 4 — Carrera core: física, pista y HUD
@@ -37,7 +37,7 @@
 ## Phase 6 — Power-ups cerveceros y records
 
 - [x] Power-ups: Lúpulo (turbo), Malta (escudo), Agua (pistola de spray que frena rivales), Levadura (crece y aplasta). Generados con nano banana.
-- [ ] Race results escritos a `race_results` y stats agregadas a `player_stats` al finalizar cada carrera.
+- [x] Race results escritos a `race_results` y stats agregadas a `player_stats` al finalizar cada carrera (implementado en Phase 6; filas verificadas en DB).
 - [x] Pantalla de resultados con podio y records; perfil con stats del jugador (/profile).
 - [x] Validación manual: carrera completa con power-ups + records persistidos y visibles en perfil.
 
@@ -48,3 +48,33 @@
 - [ ] Animaciones de UI (transiciones entre pantallas, feedback de acciones) con la skill `impeccable`.
 - [x] Accesibilidad: navegación por teclado, contraste, roles ARIA en el shell.
 - [x] Validación manual: pasada completa de la app en mobile y desktop con look final.
+
+## Phase 9 — Circuito extenso con curvas
+
+- [ ] Nueva pista extensa con curvas (trazado ~2x del yard actual, curvas en S y horquilla) que reemplaza `brewery-yard` como pista por defecto; la vieja queda jugable para QA local.
+- [ ] Paredes de curvas como cadenas de AABBs (sin física nueva); ramps y power-up pads sobre los tramos rectos.
+- [ ] `BOT_ROUTE` con waypoints densos en las curvas: los bots no cortan el pasto ni se traban.
+- [ ] Checkpoints ≥ 4 con gates visuales propios; ampliar `checkpointIndex` (zod + campo PB) si hace falta.
+- [ ] Minimapa y arco de salida generados desde los datos del track (nada hardcodeado al ring actual).
+- [ ] Validación manual: 3 vueltas completas con 7 bots, ramps y power-ups; 60 FPS en 390×844.
+
+## Phase 10 — Dos pistas nuevas
+
+- [ ] Selector de pista en la creación de sala (host); `races.trackId` ya existe (hoy va hardcodeado a `brewery-yard`).
+- [ ] Pista 2 y pista 3 con temas cerveceros (propuesta: muelle de carga "dockside" y laderas de lúpulo "hops-hills"), assets nuevos por pista.
+- [ ] `getTrack(id)` por id + zod `trackId` con fallback seguro al default.
+- [ ] Validación manual: carrera online completa en cada pista nueva con bots.
+
+## Phase 11 — UI videojera
+
+- [ ] Landing y shell con presencia arcade: hero animado, botones chunky, hover/press con juice (CSS, sin dependencias nuevas).
+- [ ] HUD race-feel: velocímetro con aguja, flash de vuelta completada, animación al cambiar de posición, countdown 3-2-1-GO con bounce.
+- [ ] Resultados con podio animado y medallas; transiciones entre pantallas.
+- [ ] Mantener tokens Brewpub, contraste AA y todos los `data-testid`.
+
+## Phase 12 — Cuatro vehículos más
+
+- [ ] 4 vehículos nuevos (propuesta: carro-cerveza, kart de barril, furgón de reparto, moto de reparto) con meshes y sprites propios.
+- [ ] Stats por vehículo (velocidad punta, aceleración, giro) dentro de ±10% del truck actual; radio de colisión constante para que las colisiones no cambien.
+- [ ] Elección de vehículo por jugador (perfil o sala): campo nuevo en PB + zod + plumbing hasta la escena; bots eligen tipo por `botSeed` (determinista).
+- [ ] Validación manual: carrera con los 5 vehículos visibles, distinguibles y balanceados.

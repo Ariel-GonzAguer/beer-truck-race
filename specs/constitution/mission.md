@@ -41,4 +41,4 @@ Proyecto de Ariel: un juego web multijugador end-to-end, divertido y compartible
 
 ## Próxima acción
 
-Siguiente fase del roadmap: Phase 1 (scaffold del proyecto Waku + Phaser + Zustand + oxlint/oxfmt).
+Siguiente fase del roadmap: Phase 9 (circuito extenso con curvas que reemplaza el yard como pista por defecto).
