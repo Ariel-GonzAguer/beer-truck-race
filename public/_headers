@@ -1,0 +1,45 @@
+/*
+  Security headers for Beer Truck Race (Waku SSR + Netlify functions + PB realtime).
+  Adapted from the adnroseus _headers file (same hosting family: Netlify + PocketBase on the VPS).
+
+  - connect-src: 'self' + https://pb-beer-race.gatorojolab.com (PocketBase API + SSE realtime).
+  - script-src: 'self' 'unsafe-inline': Waku SSR injects the RSC flight data as an
+    inline <script> (self.__FLIGHT_DATA), so 'unsafe-inline' is required until a
+    nonce pipeline exists. Phaser ships without eval, so no 'unsafe-eval'.
+  - style-src: 'self' 'unsafe-inline' (React inline style attributes on HUD elements).
+  - img-src: 'self' data: blob: (sprites; Phaser decodes XHR-loaded images through
+    blob: object URLs internally, same as adnroseus).
+  - worker-src: 'self' (service worker sw.js).
+  - manifest-src: 'self' (manifest.webmanifest).
+  - object-src 'none', base-uri 'self', form-action 'self', frame-ancestors 'self':
+    the game uses canvas, img and audio only; no plugins, no forms, not framed.
+  - X-Content-Type-Options + Cross-Origin-Resource-Policy on /sprites/* and
+    /assets/* (the heavy static payloads).
+
+  CSP notes for future changes:
+  - The PocketBase host is served by Caddy on the VPS and sends its own policies;
+    these headers cover the game origin only.
+  - If a nonce pipeline is added for SSR, replace script-src 'unsafe-inline' with
+    'nonce-<x>' and keep default-src 'self'.
+
+  Format reminder: Netlify's _headers uses `path` on one line and indented
+  `Header: value` lines below it.
+*/
+
+/sprites/*
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+
+/assets/*
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://pb-beer-race.gatorojolab.com; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests

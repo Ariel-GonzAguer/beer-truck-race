@@ -32,20 +32,20 @@
 
 ### VAL-007 (REQ-005) — Auditoría de seguridad estática
 
-- [x] `pnpm security:audit` exit 0: 0 issues críticos; warnings documentados (headers de netlify.toml pendientes de hardening, patrón `private/` agregado a .gitignore)
-- [ ] `pnpm security:headers` contra producción: se cierra post-deploy cuando netlify.toml tenga los [[headers]]
+- [x] `pnpm security:audit` exit 0: 0 issues críticos; headers de seguridad configurados via `public/_headers` (change log v2, patrón adnroseus)
+- [ ] `pnpm security:headers` contra producción: se cierra post-deploy (verifica que Netlify sirva los headers también en las respuestas de la function SSR)
 
 ## Results
 
-| VAL     | Resultado      | Evidencia                                                                                                                   |
-| ------- | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| VAL-001 | PASS           | Batería ejecutada en el working tree: typecheck/lint/format/test/build exit 0                                               |
-| VAL-002 | PASS           | Inspección de `dist/public/` post-build (archivos presentes + HTML con /assets/ y manifest)                                 |
-| VAL-003 | PASS           | `pnpm test` verde con `src/lib/version.test.ts` (5 casos)                                                                   |
-| VAL-004 | NOT EXECUTED   | Requiere deploy productivo (Ariel)                                                                                          |
-| VAL-005 | NOT EXECUTED   | Requiere deploy + un deploy posterior con versión bumped                                                                    |
-| VAL-006 | PASS           | Bump patch de prueba verificado en los tres archivos y revertido; `pnpm release:patch` exit 0                               |
-| VAL-007 | PASS (partial) | `pnpm security:audit` exit 0 con 0 issues (warnings de headers pendientes); `security:headers` NOT EXECUTED hasta el deploy |
+| VAL     | Resultado      | Evidencia                                                                                                                                   |
+| ------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| VAL-001 | PASS           | Batería ejecutada en el working tree: typecheck/lint/format/test/build exit 0                                                               |
+| VAL-002 | PASS           | Inspección de `dist/public/` post-build (archivos presentes + HTML con /assets/ y manifest)                                                 |
+| VAL-003 | PASS           | `pnpm test` verde con `src/lib/version.test.ts` (5 casos)                                                                                   |
+| VAL-004 | NOT EXECUTED   | Requiere deploy productivo (Ariel)                                                                                                          |
+| VAL-005 | NOT EXECUTED   | Requiere deploy + un deploy posterior con versión bumped                                                                                    |
+| VAL-006 | PASS           | Bump patch de prueba verificado en los tres archivos y revertido; `pnpm release:patch` exit 0                                               |
+| VAL-007 | PASS (partial) | `pnpm security:audit` exit 0 con los 7 headers configurados (public/_headers); verificación HTTP en producción NOT EXECUTED hasta el deploy |
 
 ## Definition of done
 

@@ -103,8 +103,8 @@ for (const file of candidates) {
 if (secretHits === 0) pass("Sin secrets hardcodeados");
 else warn(`${secretHits} posibles secrets (revisá falsos positivos manualmente)`);
 
-// 4) Headers de seguridad en netlify.toml ------------------------------------
-title("4/8", "Headers de seguridad (netlify.toml)");
+// 4) Headers de seguridad (netlify.toml [[headers]] o public/_headers) -------
+title("4/8", "Headers de seguridad (netlify.toml / public/_headers)");
 const REQUIRED_HEADERS = [
   "X-Frame-Options",
   "X-Content-Type-Options",
@@ -114,14 +114,16 @@ const REQUIRED_HEADERS = [
   "Cross-Origin-Opener-Policy",
   "Content-Security-Policy",
 ];
-if (existsSync("netlify.toml")) {
-  const toml = readFileSync("netlify.toml", "utf8");
-  for (const header of REQUIRED_HEADERS) {
-    if (toml.includes(header)) pass(`${header} configurado`);
-    else warn(`${header} NO está en netlify.toml (pendiente de hardening; agregar [[headers]])`);
-  }
+const headerSources = ["netlify.toml", "public/_headers"].filter(existsSync);
+if (headerSources.length === 0) {
+  issue("Ni netlify.toml ni public/_headers encontrados");
 } else {
-  issue("netlify.toml no encontrado");
+  const headerText = headerSources.map((f) => readFileSync(f, "utf8")).join("\n");
+  info(`Fuente de headers: ${headerSources.join(" + ")}`);
+  for (const header of REQUIRED_HEADERS) {
+    if (headerText.includes(header)) pass(`${header} configurado`);
+    else warn(`${header} NO está (pendiente de hardening; agregar [[headers]] o _headers)`);
+  }
 }
 
 // 5) Cliente PocketBase --------------------------------------------------------

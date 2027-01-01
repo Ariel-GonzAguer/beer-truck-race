@@ -32,6 +32,10 @@
 
 ## TASK-006 (REQ-005) — Scripts de seguridad
 
-- [x] 6.1. `scripts/security-audit.mjs` (8 bloques: deps, archivos sensibles, secrets, headers netlify.toml como warning, cliente PB, function SSR + SW, .gitignore, consistencia de versiones) + `pnpm security:audit`.
+- [x] 6.1. `scripts/security-audit.mjs` (8 bloques: deps, archivos sensibles, secrets, headers netlify.toml/_headers como warning, cliente PB, function SSR + SW, .gitignore, consistencia de versiones) + `pnpm security:audit`.
 - [x] 6.2. `scripts/check-security-headers.mjs` contra el sitio desplegado (SITE_URL o default prod) + `pnpm security:headers`; `pnpm security:full` agrega audit + audit estático + headers.
 - [x] 6.3. `.gitignore` con `private/`; `deploy:full` arranca con `pnpm audit && pnpm security:audit`.
+
+## TASK-007 (REQ-001) — Headers de seguridad (change log v2)
+
+- [x] 7.1. `public/_headers` (patrón adnroseus): X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COOP, CORP, HSTS y CSP (connect-src pb-beer-race, script-src 'unsafe-inline' por el flight data inline de Waku, img blob: para texturas Phaser, worker-src para el SW); CORP/nosniff extra en /sprites/* y /assets/*. El audit lee netlify.toml + public/_headers.
