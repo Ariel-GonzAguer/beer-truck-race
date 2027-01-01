@@ -2,13 +2,13 @@
 
 Ambiente: Windows local, pnpm, Node. Rama `main`.
 
-| Comando | Resultado |
-| --- | --- |
-| `pnpm typecheck` | PASS (exit 0) |
-| `pnpm lint` (oxlint) | PASS (exit 0) |
-| `pnpm format:check` (oxfmt, 115 files) | PASS (exit 0) |
-| `pnpm test` (vitest run) | PASS (exit 0): 125 tests (12 agregados por TASK-008/009) |
-| `pnpm build` (waku build) | PASS (exit 0; warning de chunk size conocido) |
+| Comando                                | Resultado                                                |
+| -------------------------------------- | -------------------------------------------------------- |
+| `pnpm typecheck`                       | PASS (exit 0)                                            |
+| `pnpm lint` (oxlint)                   | PASS (exit 0)                                            |
+| `pnpm format:check` (oxfmt, 115 files) | PASS (exit 0)                                            |
+| `pnpm test` (vitest run)               | PASS (exit 0): 125 tests (12 agregados por TASK-008/009) |
+| `pnpm build` (waku build)              | PASS (exit 0; warning de chunk size conocido)            |
 
 ## Cambios de la ronda 2
 

@@ -37,8 +37,15 @@ function CountdownOverlay() {
   if (seconds === null) return null;
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center">
+      <img
+        src="/gatoRojoLab.png"
+        alt="Gato Rojo Lab"
+        className="absolute inset-0 h-full w-full object-cover"
+        data-testid="hud-countdown-logo"
+      />
       <p
-        className="chalk text-8xl font-black not-italic text-[#f5a623] drop-shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
+        className="chalk relative text-8xl font-black not-italic"
+        style={{ color: "#1a1612" }}
         data-testid="hud-countdown"
       >
         {seconds > 3 ? "READY" : seconds}

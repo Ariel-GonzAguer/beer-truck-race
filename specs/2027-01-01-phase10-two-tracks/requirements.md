@@ -78,6 +78,7 @@ El código y la UI tratan las pistas por id con fallback seguro, cada pista tien
 - 2027-01-01: Spec creada con 4 REQs.
 - 2027-01-01: `dockside` (muelle de carga) reemplazada por `neon-docks` con tema cyberpunk a pedido de Ariel, antes de la aprobación. Motivo: preferencia de Ariel. Alcance: REQ-002, Assumptions, Context, plan TASK-003/005/006/007 y VAL-005/006/009 renombrados y re-tematizados. VALs afectados: ninguno ejecutado todavía.
 - 2027-01-01 (post-validación 9/9 PASS, pedido de Ariel): se agrega alcance visual y de gameplay. (1) Hileras de lúpulo 3D en el infield de `hops-hills`, medio-sólidas: se atraviesan pero con fuerte freno (cruce muy lento), decorativas para bots. Alcance: REQ-003 (criterio nuevo), `TrackData.rows` opcional, freno en `stepTruck`, textura de follaje, render en escena, tests. VAL nuevo: VAL-010. (2) Líneas de borde continuas y más visibles en las cuatro pistas (hoy se cortan en las juntas de strips). Alcance: REQ-004 (criterio nuevo), `TrackData.edgeLines` derivadas de la route, render en escena. VAL nuevo: VAL-011. VALs 001-009 no se invalidan (el freno de hileras no toca asfalto ni bots; las líneas son una mejora del render existente).
+- 2027-01-01 (change log v3, pedido de Ariel): el overlay del conteo pre-carrera muestra el logo de Gato Rojo Lab (`public/gatoRojoLab.png`) cubriendo toda la pantalla y los números del conteo en negro (inline, porque `.chalk` pisa el color). Alcance: `race-hud.tsx` CountdownOverlay. VAL nuevo: VAL-012. No invalida VALs previos.
 
 ## Decisions
 

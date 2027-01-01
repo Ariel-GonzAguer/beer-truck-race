@@ -59,21 +59,26 @@
 
 - [x] Las líneas que marcan los bordes del asfalto son continuas (sin cortes en las juntas de strips) y claramente visibles en las cuatro pistas
 
+### VAL-012 (ALL) — Logo de Gato Rojo Lab en el conteo (change log v3)
+
+- [x] Al iniciar cualquier carrera, el overlay del conteo muestra el logo de Gato Rojo Lab cubriendo toda la pantalla y los números del conteo en negro
+
 ## Results
 
-| VAL | Resultado | Evidencia |
-| --- | --- | --- |
-| VAL-001 | PASS | `.impeccable/validation/phase10-battery-log.md`: typecheck exit 0 (validador independiente, ronda 1) |
-| VAL-002 | PASS | Battery log: 122/122 tests (ronda 1) y 125/125 (ronda 2); tests de forma + bots en `track.test.ts` y `bot-driver.test.ts` |
-| VAL-003 | PASS | Battery log: lint (oxlint) y format:check (oxfmt) exit 0 en ambas rondas |
-| VAL-004 | PASS | Battery log: build exit 0 (warning de chunk size, deuda Phase 9 documentada) |
-| VAL-005 | PASS | `.impeccable/validation/phase10-online-qa.md`: salas con trackId persistido, labels en sala, races con el trackId de la sala; código `lobby-page.tsx` / `room-page.tsx` |
-| VAL-006 | PASS | Battery log QA manual + screenshots `qa-phase10-neon-docks-desktop.png`; bots >85% on-road; geometría en `track.ts` |
-| VAL-007 | PASS | Screenshots `qa-phase10-hops-hills-desktop.png` / `-mobile.png` + tests de bots; horquilla amplia + curva en S |
-| VAL-008 | PASS | Contrato `TRACK_IDS`/`getTrack`/`trackIdSchema` con fallback + temas propios por pista; `race-hud.tsx` hud-track-name |
-| VAL-009 | PASS | Races `basj6mrhtebj6mg` (neon-docks, pos 1, 255.35s) y `afo0z9k9n30s31x` (hops-hills, pos 8, 178.49s) con race_results y race_states sin errores de validación |
-| VAL-010 | PASS | `truck-physics.test.ts` "rows slow the truck to a crawl but let it through" (equilibrio ~2.1 u/s con acelerador, coast ~0, airborne sin drag, fuera sin drag) + invariantes de filas fuera del asfalto en `track.test.ts`; QA visual `qa-phase10-hops-rows-v4.png` |
-| VAL-011 | PASS | `track.test.ts` "derives continuous edge lines inside the bounds" para las 4 pistas; render desde `TrackData.edgeLines` (sin cortes en juntas); QA visual `qa-phase10-hops-rows-v4.png` y `qa-phase10-neon-docks-desktop.png` |
+| VAL     | Resultado | Evidencia                                                                                                                                                                                                                                                          |
+| ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VAL-001 | PASS      | `.impeccable/validation/phase10-battery-log.md`: typecheck exit 0 (validador independiente, ronda 1)                                                                                                                                                               |
+| VAL-002 | PASS      | Battery log: 122/122 tests (ronda 1) y 125/125 (ronda 2); tests de forma + bots en `track.test.ts` y `bot-driver.test.ts`                                                                                                                                          |
+| VAL-003 | PASS      | Battery log: lint (oxlint) y format:check (oxfmt) exit 0 en ambas rondas                                                                                                                                                                                           |
+| VAL-004 | PASS      | Battery log: build exit 0 (warning de chunk size, deuda Phase 9 documentada)                                                                                                                                                                                       |
+| VAL-005 | PASS      | `.impeccable/validation/phase10-online-qa.md`: salas con trackId persistido, labels en sala, races con el trackId de la sala; código `lobby-page.tsx` / `room-page.tsx`                                                                                            |
+| VAL-006 | PASS      | Battery log QA manual + screenshots `qa-phase10-neon-docks-desktop.png`; bots >85% on-road; geometría en `track.ts`                                                                                                                                                |
+| VAL-007 | PASS      | Screenshots `qa-phase10-hops-hills-desktop.png` / `-mobile.png` + tests de bots; horquilla amplia + curva en S                                                                                                                                                     |
+| VAL-008 | PASS      | Contrato `TRACK_IDS`/`getTrack`/`trackIdSchema` con fallback + temas propios por pista; `race-hud.tsx` hud-track-name                                                                                                                                              |
+| VAL-009 | PASS      | Races `basj6mrhtebj6mg` (neon-docks, pos 1, 255.35s) y `afo0z9k9n30s31x` (hops-hills, pos 8, 178.49s) con race_results y race_states sin errores de validación                                                                                                     |
+| VAL-010 | PASS      | `truck-physics.test.ts` "rows slow the truck to a crawl but let it through" (equilibrio ~2.1 u/s con acelerador, coast ~0, airborne sin drag, fuera sin drag) + invariantes de filas fuera del asfalto en `track.test.ts`; QA visual `qa-phase10-hops-rows-v4.png` |
+| VAL-011 | PASS      | `track.test.ts` "derives continuous edge lines inside the bounds" para las 4 pistas; render desde `TrackData.edgeLines` (sin cortes en juntas); QA visual `qa-phase10-hops-rows-v4.png` y `qa-phase10-neon-docks-desktop.png`                                      |
+| VAL-012 | PASS      | Screenshot `.impeccable/qa-phase10-countdown-logo-full2.png`: overlay del conteo con logo full-screen y número negro; código en `race-hud.tsx` CountdownOverlay                                                                                                    |
 
 ## Definition of done
 

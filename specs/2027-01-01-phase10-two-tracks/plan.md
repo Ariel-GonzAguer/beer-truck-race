@@ -55,3 +55,7 @@
 
 - [x] 9.1. Derivar `TrackData.edgeLines: RoadStrip[]` desde la `route` (offset a ambos lados del asfalto, polyline simplificada para no sobre-segmentar) para las cuatro pistas.
 - [x] 9.2. Render en `race-scene` usando las strips derivadas (línea continua, sin cortes en juntas, más visible) y tests de forma (dentro de bounds, sobre el borde del asfalto).
+
+## TASK-010 (ALL) — Logo de Gato Rojo Lab en el conteo (change log v3)
+
+- [x] 10.1. `CountdownOverlay` en `race-hud.tsx`: logo `public/gatoRojoLab.png` cubriendo toda la pantalla (`object-cover`) detrás del número; números del conteo en negro (color inline, `.chalk` pisa el color de Tailwind). Evidencia: `.impeccable/qa-phase10-countdown-logo-full2.png`.
