@@ -30,18 +30,13 @@ export default function HomePage() {
 
         <div className="relative flex flex-col items-center gap-5 px-4">
           <p className="rounded-lg border-2 border-[#0d0b08] bg-[#e05252] px-3 py-1 text-xs font-black uppercase tracking-[0.2em] text-white shadow-[0_4px_0_rgba(0,0,0,0.5)]">
-            ★ Retro Grand Prix ★
+            ★ Don't drink and drive ★
           </p>
           <h1 className="mk-title chalk-write text-4xl font-black uppercase leading-none tracking-[0.02em] sm:text-6xl">
             Beer Truck Race
           </h1>
           <p className="chalk text-2xl text-[var(--brewpub-chalk)] sm:text-3xl">
             Deliver the brew. Steal the lead.
-          </p>
-          <p className="max-w-[65ch] text-[15px] leading-relaxed text-[var(--brewpub-chalk-dim)]">
-            Online 3D races with beer delivery trucks: three laps around the brewery yard, bots to
-            fill the grid, and four beer power-ups that turn the race around. 2 to 8 drivers, three
-            laps, one winner.
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-4">
             <Link
