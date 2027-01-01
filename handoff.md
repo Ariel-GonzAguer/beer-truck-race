@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2027-01-01T16:20:00Z
+- Updated (UTC): 2027-01-01T16:50:00Z
 - Author: sdd-dl orchestrator agent (OpenCode, GLM) para Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main @ 1d49547; working tree con cambios v4 sin commitear (ver Changes)
-- Status: WAITING_APPROVAL (Phase 10 `validated`; falta commit del change log v4, changelog y merge con permiso de Ariel)
+- Git branch / HEAD: main @ 9befd9c; working tree limpio
+- Status: WAITING_APPROVAL (Phase 10 `merged` y Phase 13 PWA `validated` con VAL-004/005 pendientes de producción; push y deploy en manos de Ariel)
 
 ## Original objective
 
@@ -14,12 +14,11 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 
 ## Current state
 
-- Phase 10 (`specs/2027-01-01-phase10-two-tracks/`): `state: validated`. 30/30 TASKs, 13/13 VAL PASS con evidencia, 0 BLOCKING, trazabilidad sin gaps (`status.js` / `trace.js` limpios).
-- Validación independiente: ronda 1 (9/9 VAL, subagente sdd-dl-validator) y ronda 2 delta (VAL-010/011 PASS). VAL-012/013 verificados por el implementador con screenshots y checks del DOM (paso pendiente de confirmar por validador si Ariel lo quiere).
-- Commits de la fase ya en `main` (pusheados por Ariel): `a50e721` (pistas + contrato), `e0e1145`/`848ac1a` (QA + specs), `c092140` (hileras + líneas de borde), `1d49547` (logo en conteo).
-- Working tree SIN commitear (change log v4): fixes de flashes (`countdownLive()` + `authReady`), specs actualizadas (change log v4, TASK-010/011, VAL-012/013), un screenshot de QA. Ver `git status --porcelain`.
-- Roadmap: Phase 10 por tildar al hacer merge; Phases 11 (UI videojera) y 12 (4 vehículos) pendientes.
-- CHANGELOG.md: marker `sdd-changelog:last-commit=6335ce5...` (viejo): al cerrar la fase hay que correr `changelog.js` y corregir el marker al SHA real.
+- Phase 10 (`specs/2027-01-01-phase10-two-tracks/`): `state: merged`. 30/30 TASKs, 13/13 VAL PASS con evidencia, 0 BLOCKING, trazabilidad sin gaps (`status.js` / `trace.js` limpios). CHANGELOG.md regenerado con la entrada de Phase 10 (marker `35da16e`).
+- Phase 13 PWA (`specs/2027-01-01-phase13-pwa-service-worker/`): `state: validated`, 11/11 TASKs, VAL-001/002/003 PASS, VAL-004/005 pendientes de producción (requieren deploy). Commit `9befd9c`: `public/sw.js`, `offline.html`, `manifest.webmanifest`, `version.json` + `scripts/write-version.mjs` (encadenado a `pnpm build`), `ServiceWorkerRegister` (PROD only), `useVersionChecker` + `UpdateBanner` (patrón pasaporte-birra-web; versión remota estática en vez de Firestore).
+- Validación independiente de Phase 10: ronda 1 (9/9 VAL) y ronda 2 delta (VAL-010/011 PASS) por subagente; VAL-012/013 verificados por el implementador con screenshots y checks del DOM.
+- Roadmap: Phase 10 tildada; Phase 13 agregada (PWA, casi cerrada); Phases 11 (UI videojera) y 12 (4 vehículos) pendientes.
+- Deploy: Ariel lo corre con `pnpm deploy:full` (ahora incluye el stamp de `/version.json` vía `build`).
 
 ## Decisions and constraints
 
@@ -75,11 +74,11 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 
 ## Next steps
 
-1. Pedir permiso a Ariel y: commitear el change log v4 (conventional commit, ej. `fix: loaders de sesión y cover del conteo sin flashes`), correr `node $HOME/.config/opencode/sdd-dl/scripts/changelog.js --base <SHA>` revisando el marker (apuntarlo al SHA completo real), y mergear (Phase 10 está en `main`; el merge equivale a dejar `main` en el último commit y tick de Phase 10 en `specs/constitution/roadmap.md`, `state: merged`).
-2. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio) al cerrar la fase.
-3. Ariel corre `pnpm deploy:full` para llevar Phase 10 a producción.
-4. Phase 11 (UI videojera) según roadmap; Phases 12 (4 vehículos) después.
-5. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página.
+1. Ariel: `pnpm deploy:full` (lleva Phase 10 + Phase 13 PWA; exige `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` en `.env`). Decidir push de `main` a origin (yo lo hago con permiso).
+2. Post-deploy: cerrar VAL-004/005 de Phase 13 (SW registrado, offline fallback, A2HS, banner de nueva versión tras un deploy con versión bumped) y pasar `state: merged` + tick en roadmap.
+3. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio).
+4. Phase 11 (UI videojera) según roadmap; luego Phase 12 (4 vehículos).
+5. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página, iconos PNG del manifiesto para iOS.
 
 ## Risks and blockers
 
@@ -87,6 +86,8 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 - El freno de hileras aplica a bots de facto (no cruzan el infield); si en el futuro una route cruza hileras, revisar el freno para bots.
 - HMR de Vite duplica `use-race-store` entre scene y HUD (síntoma HUD en ceros): full reload lo resuelve; no existe en build.
 - El QA del cover del conteo (hueco de carga) se verificó por código y check del DOM, no se capturó screenshot del instante (la ventana son 3s y la latencia de las herramientas la pierde); Ariel puede confirmarlo al iniciar una carrera.
+- SW solo en producción: en localhost/dev no se registra (intencional); verificar post-deploy.
+- El banner de actualización depende de bump manual de `src/constants/version.ts` por release; si nadie lo bumpa, no hay aviso.
 - Validador independiente no confirmó VAL-012/013 (los marcó el implementador): si Ariel quiere, re-spawnear `sdd-dl-validator` para el delta v3/v4 antes del merge.
 - Race `race_states` publican continuamente aunque el jugador no termine: una carrera abandonada queda publicando (ya conocido, no de esta fase).
 
