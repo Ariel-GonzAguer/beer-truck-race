@@ -41,11 +41,12 @@ Los clientes con bundle cacheado se enteran de un deploy nuevo y pueden actualiz
 
 ### REQ-005 — Scripts de release (semver) y de seguridad
 
-Comandos npm para subir versión con semver y auditar seguridad, al estilo pasaporte-birra-web.
+Comandos npm para subir versión con semver y auditar seguridad, al estilo pasaporte-birra-web (misma interfaz: `version:patch|minor|major|set`).
 
 **Acceptance criteria**:
 
-- [ ] `pnpm release:patch|minor|major` (`scripts/bump-version.mjs`): actualiza la constante `version` de `src/constants/version.ts`, `package.json` y `public/version.json` (via `write-version.mjs`), sin tocar git; verificado con un bump patch de prueba revertido.
+- [ ] `pnpm version:patch|minor|major` (`scripts/bump-version.mjs`): actualiza la constante `version` de `src/constants/version.ts`, `package.json` y `public/version.json` (via `write-version.mjs`), sin tocar git; verificado con un bump patch de prueba revertido.
+- [ ] `pnpm version:set X.Y.Z` fija una versión explícita (semver validado; arg inválido rechaza con error).
 - [ ] `pnpm security:audit` (`scripts/security-audit.mjs`): auditoría estática del repo (deps vulnerables, archivos sensibles versionados, secrets hardcodeados, headers pendientes en netlify.toml como warning, cliente PB sin http/credenciales, function SSR sin CORS wildcard, SW excluye /version.json, .gitignore, consistencia de versiones); exit 1 solo con issues críticos.
 - [ ] `pnpm security:headers` (`scripts/check-security-headers.mjs`): verifica los headers de seguridad HTTP del sitio desplegado (SITE_URL o default producción); exit 1 si falta alguno requerido.
 - [ ] `pnpm security:full` agrega audit + audit estático + headers; `deploy:full` arranca con `pnpm audit && pnpm security:audit`.

@@ -27,8 +27,8 @@
 
 ## TASK-005 (REQ-005) — Scripts de release semver
 
-- [x] 5.1. `scripts/bump-version.mjs` (patch|minor|major): actualiza `src/constants/version.ts`, `package.json` y `public/version.json` (via `write-version.mjs`); git intacto.
-- [x] 5.2. Scripts npm `release:patch|minor|major`; verificado con bump patch de prueba (1.0.0 → 1.0.1 en los tres lugares) y revertido a 1.0.0.
+- [x] 5.1. `scripts/bump-version.mjs` (patch|minor|major|<X.Y.Z>): actualiza `src/constants/version.ts`, `package.json` y `public/version.json` (via `write-version.mjs`); git intacto.
+- [x] 5.2. Scripts npm `version:patch|minor|major|set` (misma interfaz que pasaporte-birra-web); verificado con bump patch de prueba (1.0.0 → 1.0.1 en los tres lugares), `version:set 1.0.0` de vuelta y rechazo de arg inválido.
 
 ## TASK-006 (REQ-005) — Scripts de seguridad
 

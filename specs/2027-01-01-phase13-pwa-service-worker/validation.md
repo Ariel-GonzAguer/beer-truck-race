@@ -28,7 +28,7 @@
 
 ### VAL-006 (REQ-005) — Scripts de release semver
 
-- [x] `pnpm release:patch` verificado: 1.0.0 → 1.0.1 en `src/constants/version.ts`, `package.json` y `public/version.json`; revertido a 1.0.0 (versiones consistentes)
+- [x] `pnpm version:patch` verificado: 1.0.0 → 1.0.1 en `src/constants/version.ts`, `package.json` y `public/version.json`; `pnpm version:set 1.0.0` de vuelta; arg inválido rechazado
 
 ### VAL-007 (REQ-005) — Auditoría de seguridad estática
 
