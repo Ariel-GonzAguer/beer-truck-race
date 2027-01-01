@@ -1,39 +1,23 @@
-# Batería Phase 10 — 2027-01-01 (sesión implementación)
+# Batería Phase 10 — 2027-01-01 (ronda 2, change log v2: hileras + líneas de borde)
 
-Ambiente: Windows local, pnpm, Node. Rama `main` (sin commits; trabajo en working tree).
+Ambiente: Windows local, pnpm, Node. Rama `main`.
 
-## Comandos y resultados reales
+| Comando | Resultado |
+| --- | --- |
+| `pnpm typecheck` | PASS (exit 0) |
+| `pnpm lint` (oxlint) | PASS (exit 0) |
+| `pnpm format:check` (oxfmt, 115 files) | PASS (exit 0) |
+| `pnpm test` (vitest run) | PASS (exit 0): 125 tests (12 agregados por TASK-008/009) |
+| `pnpm build` (waku build) | PASS (exit 0; warning de chunk size conocido) |
 
-| Comando                     | Resultado                                     | Salida clave                                                           |
-| --------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm typecheck`            | PASS (exit 0)                                 | tsc --noEmit sin errores                                               |
-| `pnpm lint` (oxlint)        | PASS (exit 0)                                 | sin warnings ni errores                                                |
-| `pnpm format:check` (oxfmt) | PASS (exit 0)                                 | 113 files, formato correcto                                            |
-| `pnpm test` (vitest run)    | PASS (exit 0)                                 | 11 test files, 122 tests, ~9s                                          |
-| `pnpm build` (waku build)   | PASS (exit 0; warning conocido de chunk size) | race-scene chunk 7,958.58 kB gzip 1,422.09 kB (deuda conocida Phase 9) |
+## Cambios de la ronda 2
 
-## Cobertura de tests nueva (Phase 10)
+- `TrackData.rows?: AABB[]`: 11 hileras de lúpulo a lo largo de z en el infield de `hops-hills`, fuera del asfalto (invariante en tests).
+- `TrackData.edgeLines: RoadStrip[]`: líneas de borde continuas derivadas de la route (polyline simplificada + offset a ambos lados) para las cuatro pistas; el render reemplaza al dibujado por-strip que cortaba en juntas.
+- `stepTruck`: freno fuerte dentro de hileras (`ROW_SPEED_KEEP = 0.9` por frame, equilibrio ~2.1 u/s con acelerador; airborne lo ignora). Tests dedicados.
+- `race-scene`: hileras como cadenas de cubos con textura completa por cara (`tex-hops-row`, sin luz para que el follaje lea brillante, altura 1.8); piso de `hops-hills` regenerado sin filas pintadas (el patrón del campo lo dan las cajas 3D); `obstacles: []` en `hops-hills` (sin cajas de madera en el infield).
+- QA visual: `.impeccable/qa-phase10-hops-rows-v4.png` (follaje visible, líneas continuas), `-v3.png`, `-v2.png`.
 
-- `src/game/track.test.ts`: invariantes de geometría para `NEON_DOCKS` y `HOPS_HILLS` (route cerrada, gates sobre la línea, asfalto cubre la route, spawns/pickups/ramps sobre asfalto, props fuera del asfalto), grilla de 8, checkpoints ordenados, temas con texturas propias, contrato `TRACK_IDS`/`getTrack`/`isTrackId`/`SELECTABLE_TRACK_IDS`.
-- `src/lib/pb.test.ts`: `trackIdSchema` acepta los 4 ids y cae a `grand-circuit` con unknown/undefined/""; `roomSchema` parsea con trackId elegido, sin trackId (legacy) y con trackId desconocido; `raceSchema` ídem.
-- `src/game/bot-driver.test.ts`: en `neon-docks` y `hops-hills` un bot completa 3 vueltas con >85% del recorrido sobre asfalto y los 8 slots de la grilla terminan sin trabarse.
+## Ronda 1 (pre-change log v2)
 
-## QA manual con Chrome DevTools (screenshots en .impeccable/)
-
-- `/race/local?track=neon-docks&bots=7` (desktop 1440x900): carga sin freeze, sin errores de consola (solo logs de vite/Phaser), HUD `Neon Docks` con acento magenta, piso con reflejos neón cian/magenta y skyline nocturno, arco META y grilla de 8. Screenshot: `qa-phase10-neon-docks-desktop.png`.
-- `/race/local?track=hops-hills&bots=7` (desktop): HUD `Hops Hills` con acento verde, piso de lúpulo y cielo atardecer. Sin errores de consola. Screenshot: `qa-phase10-hops-hills-desktop.png`.
-- Móvil 390x844 (`hops-hills`): HUD compacto correcto, sin freeze. Screenshot: `qa-phase10-hops-hills-mobile.png`.
-- `pnpm build` genera los chunks esperados (ver arriba).
-
-## QA online (parcial, previo a la migración `rooms.trackId`)
-
-- Usuario de prueba `qa-phase10@beertruckrace.dev` creado y verificado vía email (link obtenido del log de envío de Nightmail, `getEmailContent`).
-- Lobby autenticado muestra el selector con las 3 pistas (`grand-circuit`, `neon-docks`, `hops-hills`) y crea salas con `POST /rooms` 200 incluyendo `trackId` en el body (`QA Neon` → neon-docks, `QA Hops` → hops-hills; reqid 2632).
-- PB aún no tiene el campo: los GET de rooms no devuelven `trackId` y la sala cae al fallback `Grand Circuit` (esperado hasta la migración TASK-002.1).
-- Carrera online arrancada con bots (race `5a366985iaczz55`): `race_states` publica con PATCH 200 continuo; los 400 intermitentes son `player_names` duplicado (registro ya existente, no relacionado con esta fase).
-- Salas de prueba cerradas (`status: closed` vía PATCH 200).
-
-## Notas de entorno
-
-- El hardening de PB (otro agente) dejó CORS con origen único `https://beercarrace.gatorojolab.com`: `localhost:3000` ya no puede llamar a PB. El QA online restante (TASK-007.2) debe correr sobre producción tras `pnpm deploy:full` de Ariel.
-- Dev server local se dejó corriendo (pnpm dev, puerto 3000) durante la sesión.
+Ver el log original en el historial y `.impeccable/validation/phase10-online-qa.md` (QA online real en las dos pistas nuevas: races `basj6mrhtebj6mg` y `afo0z9k9n30s31x` con race_results en PB).

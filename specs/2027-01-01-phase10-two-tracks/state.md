@@ -1,5 +1,5 @@
 ---
-state: implementing
+state: validated
 feature: phase10-two-tracks
 branch: main
 base: main
@@ -19,8 +19,9 @@ Las transiciones las valida scripts/status.js. No editar state a mano por fuera 
 
 - 2027-01-01: Spec aprobada por Ariel ("aprobada. empiece"); alcance (4 REQs), decisión `neon-docks` cyberpunk en vez de `dockside`, `rooms.trackId` con fallback, tema visual por pista y criterios aceptados.
 - 2027-01-01: TASK-002.1 aplicado por subagente VPS (campo `trackId` text en `rooms`, migración `1798833400_updated_rooms.js`) y CORS con `localhost:3000` temporal para QA (quitar al cerrar la fase).
-- 2027-01-01: Validación independiente ronda 1: 9/9 VAL PASS. Post-validación Ariel pidió cambio de alcance (change log v2): hileras de lúpulo medio-sólidas (VAL-010) y líneas de borde continuas (VAL-011); se vuelve a `implementing` para TASK-008/009.
+- 2027-01-01: Validación independiente ronda 1: 9/9 VAL PASS. Post-validación Ariel pidió cambio de alcance (change log v2): hileras de lúpulo medio-sólidas (VAL-010) y líneas de borde continuas (VAL-011); implementadas con batería verde (125 tests) y QA visual (VAL-010/011 PASS con evidencia).
+- 2027-01-01: Re-validación independiente del delta (VAL-010/011): PASS por contraste de código, tests y QA visual; feature completa 11/11 VAL.
 
 ## Próximos pasos
 
-- Implementar TASK-008 (hileras) y TASK-009 (líneas de borde), batería + QA visual, luego re-validar VAL-010/011.
+- Changelog de la fase y merge con permiso de Ariel.

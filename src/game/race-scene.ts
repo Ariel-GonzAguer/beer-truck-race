@@ -277,23 +277,25 @@ export class RaceScene extends Phaser.Scene {
       buildCrateStack(this.world, o);
     }
 
-    // Decorative 3D hop rows in the infield (hops-hills): leafy boxes running
-    // along z, evenly spaced in x; they ARE the field rows (the floor texture
-    // no longer paints any). The truck can push through slowly (see
-    // ROW_SPEED_KEEP in truck-physics). Unlit so the foliage reads bright.
+    // Decorative 3D hop rows in the infield (hops-hills): each row is a chain
+    // of leafy cubes (full texture per face, so the foliage always reads),
+    // running along z. They ARE the field rows (the floor texture no longer
+    // paints any). The truck can push through slowly (see ROW_SPEED_KEEP in
+    // truck-physics). Unlit so the foliage stays bright.
     // The texture is preloaded in preload() when the track defines rows.
     if (this.track.rows?.length) {
+      const ROW_SEG = 10;
       for (const row of this.track.rows) {
         const cx = (row.minX + row.maxX) / 2;
-        const cz = (row.minZ + row.maxZ) / 2;
         const w = row.maxX - row.minX;
-        const d = row.maxZ - row.minZ;
-        this.world
-          .addBox(cx, 0.6, cz, w, 1.2, d)
-          .setTexture("tex-hops-row")
-          .setTextureRepeat(1, Math.max(d / 5, 1))
-          .setLighting(false)
-          .setCastShadow(true);
+        for (let z = row.minZ; z < row.maxZ - 0.01; z += ROW_SEG) {
+          const seg = Math.min(ROW_SEG, row.maxZ - z);
+          this.world
+            .addBox(cx, 0.9, z + seg / 2, w, 1.8, seg)
+            .setTexture("tex-hops-row")
+            .setLighting(false)
+            .setCastShadow(true);
+        }
       }
     }
 

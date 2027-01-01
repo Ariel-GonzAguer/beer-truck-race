@@ -991,12 +991,8 @@ export const HOPS_HILLS: TrackData = {
   road: roadFromRoute([...HOPS_ROUTE, HOPS_ROUTE[0]!], HOPS_ROAD),
   // Wall hugs the OUTER edge of the wide hairpin only (inner walls trap bots).
   walls: [...wallChain(H_HOPS_HAIRPIN, HOPS_ROAD / 2 + 1.6, 2.6, 1)],
-  obstacles: [
-    { minX: 10, minZ: -24, maxX: 14, maxZ: -20 },
-    { minX: -36, minZ: -14, maxX: -32, maxZ: -10 },
-    { minX: 34, minZ: -8, maxX: 38, maxZ: -4 },
-    { minX: -12, minZ: -38, maxX: -8, maxZ: -34 },
-  ],
+  // No crate obstacles on this track: the infield is the hop field itself.
+  obstacles: [],
   solids: [
     ...[-1, 1].map((sign) => boxAround(6, H_SOUTH_Z + sign * HOPS_GAP, ARCH_POST_SIZE)),
     ...HOPS_GATES.flatMap((g) => g.posts.map((p) => boxAround(p.x, p.z, CP_POST_SIZE))),
