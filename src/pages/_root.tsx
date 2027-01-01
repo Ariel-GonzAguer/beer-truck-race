@@ -20,7 +20,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <SiteHeader />
           {children}
           <footer className="mt-auto pt-6 text-center text-xs text-[var(--brewpub-steel)]">
-            Beer Truck Race · 3D races brewed with Phaser + Waku + PocketBase
+            Created by{" "}
+            <a
+              href="https://gatorojolab.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-red-600 underline decoration-[var(--brewpub-amber)] underline-offset-2 transition-colors hover:text-white "
+            >
+              Gato Rojo Lab
+            </a>
           </footer>
         </div>
         <UpdateBanner />

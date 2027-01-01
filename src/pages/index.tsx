@@ -19,9 +19,31 @@ const POWERUP_CARDS = [
  */
 export default function HomePage() {
   return (
-    <main className="flex w-full flex-col items-center gap-12">
-      <section className="flex flex-col items-center gap-5 pt-6 text-center">
-        <h1 className="chalk-write text-4xl font-extrabold uppercase leading-none tracking-[0.04em] text-[var(--brewpub-chalk)] sm:text-6xl">
+    <main className="relative flex w-full flex-col items-center gap-12 overflow-hidden">
+      {/* Decorative floating sprites behind the hero (arcade presence). */}
+      <img
+        src="/sprites/powerup-lupulo.jpg"
+        alt=""
+        aria-hidden
+        className="anim-hero-float pointer-events-none absolute -left-6 top-24 h-16 w-16 rounded-full object-cover opacity-25 blur-[1px] sm:h-20 sm:w-20"
+      />
+      <img
+        src="/sprites/powerup-malta.jpg"
+        alt=""
+        aria-hidden
+        className="anim-hero-float pointer-events-none absolute -right-4 top-64 h-14 w-14 rounded-full object-cover opacity-20 blur-[1px] sm:h-18 sm:w-18"
+        style={{ animationDelay: "-2.2s" }}
+      />
+      <img
+        src="/sprites/powerup-levadura.jpg"
+        alt=""
+        aria-hidden
+        className="anim-hero-float pointer-events-none absolute left-8 top-[26rem] h-12 w-12 rounded-full object-cover opacity-15 blur-[1px]"
+        style={{ animationDelay: "-4s" }}
+      />
+
+      <section className="relative flex flex-col items-center gap-5 pt-6 text-center">
+        <h1 className="anim-glow chalk-write text-4xl font-extrabold uppercase leading-none tracking-[0.04em] text-[var(--brewpub-chalk)] sm:text-6xl">
           Beer Truck Race
         </h1>
         <p className="chalk text-2xl text-[var(--brewpub-amber)] sm:text-3xl">
@@ -33,7 +55,11 @@ export default function HomePage() {
           laps, one winner.
         </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-4">
-          <Link to="/lobby" className="btn-primary px-8 py-3.5 text-lg" data-testid="cta-race">
+          <Link
+            to="/lobby"
+            className="btn-primary px-8 py-3.5 text-lg shadow-[0_6px_20px_rgba(245,166,35,0.35)]"
+            data-testid="cta-race"
+          >
             <IconFinish className="h-5 w-5" />
             Race now
           </Link>
@@ -49,14 +75,17 @@ export default function HomePage() {
         className="card grid w-full grid-cols-2 gap-px overflow-hidden sm:grid-cols-4"
       >
         {POWERUP_CARDS.map((pu) => (
-          <figure key={pu.name} className="flex flex-col items-center gap-2 px-4 py-5 text-center">
+          <figure
+            key={pu.name}
+            className="group flex flex-col items-center gap-2 px-4 py-5 text-center transition-colors hover:bg-[rgba(245,166,35,0.06)]"
+          >
             <img
               src={pu.sprite}
               alt={pu.name}
               width={64}
               height={64}
               loading="lazy"
-              className="h-16 w-16 rounded-full border border-[var(--brewpub-steel-dim)] object-cover"
+              className="h-16 w-16 rounded-full border border-[var(--brewpub-steel-dim)] object-cover transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105"
             />
             <figcaption className="flex flex-col gap-0.5">
               <span className="text-sm font-bold uppercase tracking-wide text-[var(--brewpub-chalk)]">

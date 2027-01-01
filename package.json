@@ -21,7 +21,7 @@
     "security:audit": "node scripts/security-audit.mjs",
     "security:headers": "node scripts/check-security-headers.mjs",
     "security:full": "pnpm audit && pnpm security:audit && pnpm security:headers",
-    "deploy:full": "pnpm audit && pnpm security:audit && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify"
+    "deploy:full": "pnpm audit && pnpm security:audit && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm deploy:netlify && pnpm security:headers"
   },
   "dependencies": {
     "pocketbase": "^0.29.0",

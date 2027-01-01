@@ -18,8 +18,10 @@ import { useRaceStore } from "../stores/use-race-store";
  * <CountdownOverlay />
  */
 function CountdownOverlay() {
-  /** null = race started (hide); "loading" = scene not ready (logo only). */
-  const [seconds, setSeconds] = useState<number | null | "loading">("loading");
+  /** null = hide; "loading" = scene not ready (logo only); "go" = race started. */
+  const [seconds, setSeconds] = useState<number | "loading" | "go" | null>("loading");
+  const sawCountdownRef = useRef(false);
+  const goTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let raf = 0;
@@ -34,10 +36,27 @@ function CountdownOverlay() {
         return;
       }
       const ms = getCountdown();
-      setSeconds(ms > 0 ? Math.ceil(ms / 1000) : null);
+      if (ms > 0) {
+        sawCountdownRef.current = true;
+        setSeconds(Math.ceil(ms / 1000));
+        return;
+      }
+      // Countdown finished: flash "GO!" once, but only when a countdown was
+      // actually on screen (resuming a race never shows a phantom GO).
+      if (sawCountdownRef.current) {
+        sawCountdownRef.current = false;
+        setSeconds("go");
+        if (goTimerRef.current) window.clearTimeout(goTimerRef.current);
+        goTimerRef.current = window.setTimeout(() => setSeconds(null), 900);
+        return;
+      }
+      setSeconds(null);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (goTimerRef.current) window.clearTimeout(goTimerRef.current);
+    };
   }, []);
 
   if (seconds === null) return null;
@@ -50,13 +69,22 @@ function CountdownOverlay() {
         className="absolute inset-0 h-full w-full object-cover"
         data-testid="hud-countdown-logo"
       />
-      {showNumber && (
+      {showNumber && seconds !== "go" && (
         <p
-          className="chalk relative text-8xl font-black not-italic"
+          key={seconds}
+          className="anim-bounce-in chalk relative text-8xl font-black not-italic"
           style={{ color: "#1a1612" }}
           data-testid="hud-countdown"
         >
           {typeof seconds === "number" && seconds > 3 ? "READY" : seconds}
+        </p>
+      )}
+      {seconds === "go" && (
+        <p
+          className="anim-bounce-in chalk relative text-7xl font-black not-italic text-[var(--brewpub-amber)] drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)] sm:text-8xl"
+          data-testid="hud-go"
+        >
+          GO!
         </p>
       )}
     </div>
@@ -123,6 +151,32 @@ export function RaceHud({
   const track = getTrack(trackId);
   /** Track accent color as CSS hex for the HUD labels. */
   const accentHex = `#${track.theme.accent.toString(16).padStart(6, "0")}`;
+
+  // Phase 11 race-feel: flash "LAP N/3" whenever a lap is completed.
+  const [lapFlash, setLapFlash] = useState<number | null>(null);
+  const prevLapRef = useRef(lap);
+  useEffect(() => {
+    if (lap > prevLapRef.current && lap <= LAPS_TO_FINISH) {
+      setLapFlash(lap);
+      prevLapRef.current = lap;
+      const t = window.setTimeout(() => setLapFlash(null), 1300);
+      return () => window.clearTimeout(t);
+    }
+    prevLapRef.current = lap;
+  }, [lap]);
+
+  // Phase 11 race-feel: pop + color on the position number when it moves.
+  const [posPop, setPosPop] = useState<"up" | "down" | null>(null);
+  const prevPosRef = useRef(position);
+  useEffect(() => {
+    if (position !== prevPosRef.current) {
+      setPosPop(position < prevPosRef.current ? "up" : "down");
+      prevPosRef.current = position;
+      const t = window.setTimeout(() => setPosPop(null), 600);
+      return () => window.clearTimeout(t);
+    }
+    prevPosRef.current = position;
+  }, [position]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -344,30 +398,57 @@ export function RaceHud({
             <div className="mt-5">
               <h3 className="text-xs font-bold text-[#a9b8cb]">Standings</h3>
               <ol className="mt-2 flex flex-col gap-1.5" data-testid="result-podium">
-                {ranking.map((r) => {
+                {ranking.map((r, index) => {
                   const isMe = myUserId !== undefined && r.id === myUserId;
-                  const medal =
-                    r.position === 1
-                      ? "bg-[#f5a623] text-[#12100c]"
-                      : r.position === 2
-                        ? "bg-[#8a9bb0] text-[#12100c]"
-                        : r.position === 3
-                          ? "bg-[#d06845] text-[#12100c]"
-                          : "bg-[#241e17] text-[#a9b8cb]";
+                  // Phase 11: SVG medals (gold/silver/bronze) with a pop-in for
+                  // the top 3; plain circle for the rest of the grid.
+                  const medalColor =
+                    r.position === 1 ? "#f5c542" : r.position === 2 ? "#c9d2dc" : "#d06845";
                   return (
                     <li
                       key={r.id}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${
+                      className={`anim-podium flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${
                         isMe
                           ? "border border-[#f5a623]/45 bg-[#f5a623]/12 font-semibold"
                           : "border border-white/5 bg-[#12100c]/80"
                       }`}
+                      style={{ animationDelay: `${index * 110}ms` }}
                     >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${medal}`}
-                      >
-                        {r.position}
-                      </span>
+                      {r.position <= 3 ? (
+                        <svg
+                          viewBox="0 0 24 26"
+                          className="anim-medal h-8 w-8 shrink-0"
+                          style={{ animationDelay: `${index * 110 + 150}ms` }}
+                          aria-hidden
+                        >
+                          <polygon points="5,0 19,0 12,11" fill={medalColor} opacity="0.55" />
+                          <circle
+                            cx="12"
+                            cy="16"
+                            r="7.5"
+                            fill={medalColor}
+                            stroke="#12100c"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x="12"
+                            y="19.5"
+                            textAnchor="middle"
+                            fontSize="9.5"
+                            fontWeight="900"
+                            fill={r.position === 3 ? "#fff4ee" : "#12100c"}
+                          >
+                            {r.position}
+                          </text>
+                        </svg>
+                      ) : (
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#241e17] text-xs font-black text-[#a9b8cb]"
+                          style={{ animationDelay: `${index * 110}ms` }}
+                        >
+                          {r.position}
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 truncate text-[#f5f1e8]">{r.name}</span>
                       {isMe && (
                         <span className="rounded bg-[#f5a623]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#f5a623]">
@@ -446,6 +527,21 @@ export function RaceHud({
       {/* Pre-race countdown overlay: 3, 2, 1, GO before the clock starts. */}
       <CountdownOverlay />
 
+      {/* Phase 11: flash "LAP N/3" right after a lap completes. */}
+      {lapFlash !== null && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+          style={{ top: "16%" }}
+        >
+          <p
+            className="anim-lap-flash chalk text-5xl font-black not-italic text-[var(--brewpub-amber)] drop-shadow-[0_10px_28px_rgba(0,0,0,0.8)] sm:text-6xl"
+            data-testid="hud-lap-flash"
+          >
+            LAP {lapFlash}/{LAPS_TO_FINISH}
+          </p>
+        </div>
+      )}
+
       {/* Top-left: lap, checkpoint progress, position and timer instrument cluster. */}
       <div
         className="absolute left-3 w-[10.75rem] rounded-2xl border border-[#f5a623]/25 bg-[#12100c]/88 p-3 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md sm:left-5 sm:w-[13rem]"
@@ -470,7 +566,10 @@ export function RaceHud({
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#a9b8cb]">Pos</p>
             <p className="mt-0.5 flex items-baseline">
               <span
-                className="chalk text-3xl font-bold not-italic leading-none text-[#f5a623]"
+                className={`chalk text-3xl font-bold not-italic leading-none text-[#f5a623] ${
+                  posPop ? "anim-pop" : ""
+                }`}
+                style={posPop ? { color: posPop === "up" ? "#7aba6a" : "#e05252" } : undefined}
                 data-testid="hud-pos"
               >
                 {position}
@@ -584,6 +683,39 @@ export function RaceHud({
         style={{ bottom: "calc(0.75rem + var(--safe-bottom))" }}
       >
         <div className="w-fit rounded-2xl border border-[#f5a623]/25 bg-[#12100c]/88 px-2.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-md sm:w-auto sm:px-3 sm:py-2">
+          {/* Phase 11: needle gauge, scale up to turbo (1.5 x 18 u/s x 10). */}
+          <svg viewBox="0 0 80 46" className="h-9 w-[72px]" data-testid="hud-speedo" aria-hidden>
+            <path
+              d="M 8 42 A 32 32 0 0 1 72 42"
+              fill="none"
+              stroke="#3b352d"
+              strokeWidth="6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 8 42 A 32 32 0 0 1 72 42"
+              fill="none"
+              stroke="#f5a623"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={`${Math.min(speed / 270, 1) * 100.5} 999`}
+            />
+            <line
+              x1="40"
+              y1="42"
+              x2="40"
+              y2="14"
+              stroke="#f5f1e8"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              style={{
+                transform: `rotate(${Math.min(speed / 270, 1) * 180 - 90}deg)`,
+                transformOrigin: "40px 42px",
+                transition: "transform 120ms linear",
+              }}
+            />
+            <circle cx="40" cy="42" r="3.5" fill="#f5a623" />
+          </svg>
           <p className="flex items-baseline">
             <span
               className="chalk text-2xl font-bold not-italic leading-none sm:text-4xl"
