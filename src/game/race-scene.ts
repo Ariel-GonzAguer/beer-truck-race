@@ -134,6 +134,8 @@ export class RaceScene extends Phaser.Scene {
   private botStuns: number[] = [];
   /** Remote player stun windows from malta hits (expiry per user id). */
   private remoteStuns = new Map<string, number>();
+  /** Remote humans already re-ranked into my final podium after my finish. */
+  private finalRanked = new Set<string>();
   /** Local truck stun window (malta hit): input neutralized and forced stop. */
   private stunUntil = 0;
   private onUsePowerUp: (() => void) | null = null;
@@ -466,6 +468,14 @@ export class RaceScene extends Phaser.Scene {
           void this.fetchName(userId);
         }
         remote.push(sampleFromState(state.data));
+        // When I already finished, keep re-ranking the final podium as other
+        // humans cross the line (otherwise each client freezes its own
+        // snapshot and two players see different podiums).
+        if (this.finished && state.data.finished && !this.finalRanked.has(userId)) {
+          this.finalRanked.add(userId);
+          const rank = this.buildRank(this.time.now);
+          useRaceStore.getState().setRanking(rank.views);
+        }
       });
       this.unsubStates = un;
     } catch {
