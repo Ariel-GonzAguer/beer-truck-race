@@ -66,6 +66,13 @@
 - [x] Logo Gato Rojo Lab a pantalla completa en el conteo y sin flashes de estado (change log v3/v4).
 - [x] Validación manual: carrera online completa en cada pista nueva con bots (race_results verificados).
 
+## Phase 13 — PWA: service worker y versionado
+
+- [ ] Service worker (network-first en navegaciones con fallback offline, cache-first en /assets/, SWR en estáticos, /version.json siempre red) registrado solo en producción.
+- [ ] Manifiesto PWA (instalable, identidad Brewpub) y fallback offline.html.
+- [ ] Version checker: constante `version` + `/version.json` estampado por build + banner de actualización con reload (patrón pasaporte-birra-web, versión remota estática en vez de Firestore).
+- [ ] Validación manual: SW registrado, offline fallback y banner de nueva versión en producción.
+
 ## Phase 11 — UI videojera
 
 - [ ] Landing y shell con presencia arcade: hero animado, botones chunky, hover/press con juice (CSS, sin dependencias nuevas).

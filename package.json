@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "waku dev",
-    "build": "waku build",
+    "build": "node scripts/write-version.mjs && waku build",
     "start": "waku start",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",

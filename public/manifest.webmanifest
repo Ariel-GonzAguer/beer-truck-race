@@ -1,0 +1,16 @@
+{
+  "name": "Beer Truck Race",
+  "short_name": "BTR",
+  "description": "3D beer truck races brewed with Phaser + Waku + PocketBase. Race friends and bots through brewpub circuits.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1a1612",
+  "theme_color": "#1a1410",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
