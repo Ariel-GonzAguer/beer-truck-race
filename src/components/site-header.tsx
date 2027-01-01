@@ -33,7 +33,7 @@ export function SiteHeader() {
     : "";
 
   return (
-    <header className="flex w-full items-center justify-between gap-4 border-b border-[var(--brewpub-line)] pb-4">
+    <header className="flex w-full items-center justify-between gap-4 border-b border-[var(--brewpub-line)] py-4">
       <Link to="/" className="group flex items-center gap-2.5 no-underline">
         <span
           aria-hidden
