@@ -191,6 +191,9 @@ export class RaceScene extends Phaser.Scene {
       const key = `pu-src-${id}`;
       if (!this.textures.exists(key)) this.load.image(key, POWERUPS[id].sprite);
     }
+    // Hop rows (hops-hills only) are loaded up front with the other textures.
+    if (this.track.rows?.length && !this.textures.exists("tex-hops-row"))
+      this.load.image("tex-hops-row", "/sprites/hops-row.jpg");
   }
 
   create(): void {
@@ -235,21 +238,13 @@ export class RaceScene extends Phaser.Scene {
     };
     for (const strip of this.track.road) asphalt(strip);
 
-    // Painted edge lines on BOTH borders of every strip so the limits of
-    // the asphalt are unmistakable from the chase camera.
-    const edgeLine = (x: number, z: number, w: number, d: number, angle: number) => {
-      const plane = this.world.addPlane(x, 0.032, z, w, d);
-      plane.setTint(0xe8dfc8).setAlpha(0.78).setTransparent().setLighting(false);
-      if (angle) plane.rotationY = angle;
-    };
-    for (const strip of this.track.road) {
-      // Strip across axis: perpendicular to the long axis (angle a).
-      const a = strip.angle ?? 0;
-      const px = Math.sin(a);
-      const pz = Math.cos(a);
-      const half = strip.d / 2 - 0.35;
-      edgeLine(strip.x + px * half, strip.z + pz * half, strip.w - 3, 0.28, a);
-      edgeLine(strip.x - px * half, strip.z - pz * half, strip.w - 3, 0.28, a);
+    // Painted edge lines: continuous strips derived from the racing line
+    // (both borders), so there are no gaps at strip joints and the limits
+    // of the asphalt are unmistakable from the chase camera.
+    for (const strip of this.track.edgeLines) {
+      const plane = this.world.addPlane(strip.x, 0.032, strip.z, strip.w, strip.d);
+      plane.setTint(0xf7f0dd).setAlpha(0.85).setTransparent().setLighting(false);
+      if (strip.angle) plane.rotationY = strip.angle;
     }
 
     // Start/finish painted on the floor + arch, then direction chevrons.
@@ -280,6 +275,26 @@ export class RaceScene extends Phaser.Scene {
     // Obstacles: stacked beer crates contained in their solid AABBs.
     for (const o of this.track.obstacles) {
       buildCrateStack(this.world, o);
+    }
+
+    // Decorative 3D hop rows in the infield (hops-hills): leafy boxes running
+    // along z, evenly spaced in x; they ARE the field rows (the floor texture
+    // no longer paints any). The truck can push through slowly (see
+    // ROW_SPEED_KEEP in truck-physics). Unlit so the foliage reads bright.
+    // The texture is preloaded in preload() when the track defines rows.
+    if (this.track.rows?.length) {
+      for (const row of this.track.rows) {
+        const cx = (row.minX + row.maxX) / 2;
+        const cz = (row.minZ + row.maxZ) / 2;
+        const w = row.maxX - row.minX;
+        const d = row.maxZ - row.minZ;
+        this.world
+          .addBox(cx, 0.6, cz, w, 1.2, d)
+          .setTexture("tex-hops-row")
+          .setTextureRepeat(1, Math.max(d / 5, 1))
+          .setLighting(false)
+          .setCastShadow(true);
+      }
     }
 
     // Solid round barrels (exact radius matches circle collision).

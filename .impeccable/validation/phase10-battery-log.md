@@ -4,13 +4,13 @@ Ambiente: Windows local, pnpm, Node. Rama `main` (sin commits; trabajo en workin
 
 ## Comandos y resultados reales
 
-| Comando | Resultado | Salida clave |
-| --- | --- | --- |
-| `pnpm typecheck` | PASS (exit 0) | tsc --noEmit sin errores |
-| `pnpm lint` (oxlint) | PASS (exit 0) | sin warnings ni errores |
-| `pnpm format:check` (oxfmt) | PASS (exit 0) | 113 files, formato correcto |
-| `pnpm test` (vitest run) | PASS (exit 0) | 11 test files, 122 tests, ~9s |
-| `pnpm build` (waku build) | PASS (exit 0; warning conocido de chunk size) | race-scene chunk 7,958.58 kB gzip 1,422.09 kB (deuda conocida Phase 9) |
+| Comando                     | Resultado                                     | Salida clave                                                           |
+| --------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm typecheck`            | PASS (exit 0)                                 | tsc --noEmit sin errores                                               |
+| `pnpm lint` (oxlint)        | PASS (exit 0)                                 | sin warnings ni errores                                                |
+| `pnpm format:check` (oxfmt) | PASS (exit 0)                                 | 113 files, formato correcto                                            |
+| `pnpm test` (vitest run)    | PASS (exit 0)                                 | 11 test files, 122 tests, ~9s                                          |
+| `pnpm build` (waku build)   | PASS (exit 0; warning conocido de chunk size) | race-scene chunk 7,958.58 kB gzip 1,422.09 kB (deuda conocida Phase 9) |
 
 ## Cobertura de tests nueva (Phase 10)
 

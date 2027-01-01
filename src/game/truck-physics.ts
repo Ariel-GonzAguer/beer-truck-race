@@ -16,6 +16,12 @@ export const TRUCK_COLLISION_KEEP = 0.3;
 export const TRUCK_PAIR_DAMP = 0.85;
 /** Collision radius of the truck body. */
 export const TRUCK_RADIUS = 1.2;
+/**
+ * Speed kept per physics step while inside a hop row (Phase 10 change log v2):
+ * with full throttle the equilibrium is ~2.1 u/s (~12% of max), so rows are
+ * passable but crossing them is very slow.
+ */
+export const ROW_SPEED_KEEP = 0.9;
 
 export interface TruckInput {
   /** -1..1 (left negative, right positive). */
@@ -131,7 +137,16 @@ export function stepTruck(
     }
   }
 
-  const finalSpeed = collided ? speed * TRUCK_COLLISION_KEEP : speed;
+  let finalSpeed = collided ? speed * TRUCK_COLLISION_KEEP : speed;
+
+  // Hop rows (Phase 10): passable but heavily slowing. Only on the ground;
+  // airborne trucks (ramps) fly over them. Applied after collisions so the
+  // row drag never masks a wall bonk.
+  if (!options.airborne && track.rows?.length) {
+    const inRow = track.rows.some((row) => circleVsAabb(x, z, TRUCK_RADIUS * 0.5, row));
+    if (inRow) finalSpeed *= Math.pow(ROW_SPEED_KEEP, dt * 60);
+  }
+
   return { x, z, heading, speed: finalSpeed };
 }
 

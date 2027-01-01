@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BREWERY_YARD, GRAND_CIRCUIT, getTrack } from "./track";
+import { BREWERY_YARD, GRAND_CIRCUIT, HOPS_HILLS, getTrack } from "./track";
 import {
   TRUCK_BRAKE,
   TRUCK_MAX_SPEED,
@@ -14,11 +14,18 @@ import {
 const DT = 1 / 60;
 const START: TruckState = { x: 0, z: -30, heading: 0, speed: 0 };
 
-function drive(state: TruckState, steer: number, throttle: number, seconds: number): TruckState {
+function drive(
+  state: TruckState,
+  steer: number,
+  throttle: number,
+  seconds: number,
+  options: Parameters<typeof stepTruck>[4] = {},
+  track: Parameters<typeof stepTruck>[2] = BREWERY_YARD,
+): TruckState {
   let s = state;
   const steps = Math.round(seconds / DT);
   for (let i = 0; i < steps; i++) {
-    s = stepTruck(s, { steer, throttle }, BREWERY_YARD, DT);
+    s = stepTruck(s, { steer, throttle }, track, DT, options);
   }
   return s;
 }
@@ -120,6 +127,33 @@ describe("stepTruck", () => {
     expect(s.x).toBeLessThanOrEqual(BREWERY_YARD.bounds.maxX + 0.01);
     expect(s.z).toBeGreaterThanOrEqual(BREWERY_YARD.bounds.minZ - 0.01);
     expect(s.z).toBeLessThanOrEqual(BREWERY_YARD.bounds.maxZ + 0.01);
+  });
+
+  it("hops-hills rows slow the truck to a crawl but let it through", () => {
+    // A synthetic single deep row keeps the truck inside it for the whole
+    // simulation, isolating the drag from track props and bounds.
+    const field = { ...HOPS_HILLS, rows: [{ minX: -60, minZ: -40, maxX: 60, maxZ: -10 }] };
+    const row = field.rows[0]!;
+    const on = field;
+
+    // Full throttle inside a row: crawls at the equilibrium speed (~2.1 u/s).
+    const inRow: TruckState = { x: 0, z: -25, heading: 0, speed: TRUCK_MAX_SPEED };
+    const after = drive(inRow, 0, 1, 2, {}, on);
+    expect(after.speed).toBeGreaterThan(0.3);
+    expect(after.speed).toBeLessThan(4);
+    expect(after.z).toBeGreaterThan(row.minZ); // still inside, moving slowly
+
+    // Releasing the throttle inside a row nearly stops the truck.
+    const coast = drive({ ...inRow }, 0, 0, 1, {}, on);
+    expect(coast.speed).toBeLessThan(0.5);
+
+    // Airborne trucks fly over the rows without drag.
+    const flying = drive({ ...inRow }, 0, 1, 2, { airborne: true }, on);
+    expect(flying.speed).toBeGreaterThan(TRUCK_MAX_SPEED - 1);
+
+    // Outside the rows there is no drag: full throttle reaches cruise.
+    const free = drive({ x: 0, z: -8, heading: Math.PI, speed: 0 }, 0, 1, 2, {}, on);
+    expect(free.speed).toBeGreaterThan(TRUCK_MAX_SPEED - 2);
   });
 });
 

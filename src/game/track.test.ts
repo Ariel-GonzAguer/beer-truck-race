@@ -123,6 +123,22 @@ describe("phase 10 tracks geometry", () => {
         for (const b of t.barrels) expect(onRoad(t, b.x, b.z)).toBe(false);
         for (const s of t.solids)
           for (const c of corners(s)) expect(onRoad(t, c.x, c.z)).toBe(false);
+        // Hop rows (hops-hills) sit in the infield, clear of the asphalt.
+        for (const row of t.rows ?? []) {
+          for (const c of corners(row)) expect(onRoad(t, c.x, c.z)).toBe(false);
+          expect(onRoad(t, (row.minX + row.maxX) / 2, (row.minZ + row.maxZ) / 2)).toBe(false);
+        }
+      });
+
+      it("derives continuous edge lines inside the bounds", () => {
+        expect(t.edgeLines.length).toBeGreaterThan(10);
+        const b = t.bounds;
+        for (const s of t.edgeLines) {
+          expect(s.x).toBeGreaterThan(b.minX - 2);
+          expect(s.x).toBeLessThan(b.maxX + 2);
+          expect(s.z).toBeGreaterThan(b.minZ - 2);
+          expect(s.z).toBeLessThan(b.maxZ + 2);
+        }
       });
 
       it("has its own theme textures", () => {

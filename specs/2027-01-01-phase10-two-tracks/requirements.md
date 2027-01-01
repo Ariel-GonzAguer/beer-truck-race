@@ -36,6 +36,7 @@ Existe una tercera pista de carrera jugable de punta a punta, definida como dato
 **Acceptance criteria**:
 
 - [ ] `hops-hills` existe en `src/game/track.ts` como `TrackData` completo con la misma completitud que `neon-docks`.
+- [ ] Hileras de lúpulo 3D en el infield (fuera del asfalto), medio-sólidas: el camión las atraviesa pero con fuerte freno (avanza muy lento dentro y puede salir); los bots no se ven afectados.
 - [ ] El trazado es distinto de las otras tres pistas: al menos una horquilla amplia y una curva en S, con la salida en recta.
 - [ ] Los 7 bots completan 3 vueltas siguiendo la `route` sin trabarse ni cortar el infield; las 8 posiciones de grilla arrancan sin solaparse.
 - [ ] Ramps y pads de power-up están sobre tramos rectos y funcionan (lanzar, aterrizar, llenar slot).
@@ -49,6 +50,7 @@ El código y la UI tratan las pistas por id con fallback seguro, cada pista tien
 - [ ] `TRACK_IDS` exporta todos los ids válidos; `getTrack(id)` resuelve las cuatro pistas y cae al default con ids desconocidos o vacíos.
 - [ ] Los schemas zod de `races.trackId` y `rooms.trackId` usan un enum de ids válidos con fallback al default en vez de `z.string()` abierto (un trackId desconocido en un registro de PB no rompe el parseo).
 - [ ] Cada pista define su tema visual en `TrackData` (textura de piso y cielo propias, acento de color) y la escena y el minimapa lo leen de la pista activa; HUD y minimapa muestran el nombre de la pista activa.
+- [ ] Las líneas de borde del asfalto son continuas (sin cortes en juntas de strips) y claramente visibles en las cuatro pistas.
 - [ ] Tests unitarios para `dockside` y `hops-hills`: forma del track (checkpoints, 8 botSpawns, route cerrada) y bots que completan 3 vueltas mayormente sobre el asfalto (>85% on-road), más el fallback de `getTrack`/zod con ids desconocidos.
 - [ ] La batería (`typecheck`, `test`, `lint`, `format:check`, `build`) pasa y hay QA local y online registrada en cada pista nueva.
 
@@ -75,6 +77,7 @@ El código y la UI tratan las pistas por id con fallback seguro, cada pista tien
 
 - 2027-01-01: Spec creada con 4 REQs.
 - 2027-01-01: `dockside` (muelle de carga) reemplazada por `neon-docks` con tema cyberpunk a pedido de Ariel, antes de la aprobación. Motivo: preferencia de Ariel. Alcance: REQ-002, Assumptions, Context, plan TASK-003/005/006/007 y VAL-005/006/009 renombrados y re-tematizados. VALs afectados: ninguno ejecutado todavía.
+- 2027-01-01 (post-validación 9/9 PASS, pedido de Ariel): se agrega alcance visual y de gameplay. (1) Hileras de lúpulo 3D en el infield de `hops-hills`, medio-sólidas: se atraviesan pero con fuerte freno (cruce muy lento), decorativas para bots. Alcance: REQ-003 (criterio nuevo), `TrackData.rows` opcional, freno en `stepTruck`, textura de follaje, render en escena, tests. VAL nuevo: VAL-010. (2) Líneas de borde continuas y más visibles en las cuatro pistas (hoy se cortan en las juntas de strips). Alcance: REQ-004 (criterio nuevo), `TrackData.edgeLines` derivadas de la route, render en escena. VAL nuevo: VAL-011. VALs 001-009 no se invalidan (el freno de hileras no toca asfalto ni bots; las líneas son una mejora del render existente).
 
 ## Decisions
 

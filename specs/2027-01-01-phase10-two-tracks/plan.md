@@ -42,5 +42,16 @@
 ## TASK-007 (REQ-001, REQ-002, REQ-003, REQ-004) — QA local y online
 
 - [x] 7.1. QA local `?track=neon-docks` y `?track=hops-hills` con `?bots=7`: 3 vueltas (los bots terminan en simulación), ramps y power-ups presentes, vueltas/checkpoints contadas, sin freeze ni errores de consola al cargar. (screenshots en .impeccable/qa-phase10-*.png)
-- [ ] 7.2. QA online: crear sala desde el lobby con pista `neon-docks` y con `hops-hills`; verificar label en la sala, race record con el `trackId` correcto, `race_states` publicando sin errores de validación y resultado con podio. (bloqueado por TASK-002.1; además el hardening de CORS ya no permite localhost contra PB, correr sobre producción tras deploy)
-- [ ] 7.3. Registrar la evidencia (screenshots + log de la batería) en `.impeccable/`. (parcial: screenshots y rooms-list; falta log completo de la batería)
+- [x] 7.2. QA online: crear sala desde el lobby con pista `neon-docks` y con `hops-hills`; verificar label en la sala, race record con el `trackId` correcto, `race_states` publicando sin errores de validación y resultado con podio. (neon-docks: race `basj6mrhtebj6mg`, race_results pos 1 con 255.35s, race_states finished; hops-hills: race `afo0z9k9n30s31x`, race_results pos 8 con 178.49s y podio de bots, ambos con `trackId` correcto en PB y `rooms.trackId` persistido)
+- [x] 7.3. Registrar la evidencia (screenshots + log de la batería) en `.impeccable/`. (screenshots de las 6 verificaciones + `validation/phase10-battery-log.md`)
+
+## TASK-008 (REQ-003) — Hileras de lúpulo medio-sólidas (change log v2)
+
+- [x] 8.1. `TrackData.rows?: AABB[]` (documentado: decorativo, atravesable con freno) y definir las hileras en el infield de `HOPS_HILLS`, fuera del asfalto (verificado por test).
+- [x] 8.2. Física: en `stepTruck`, al superponer una hilera, freno fuerte (`ROW_SPEED_KEEP = 0.9` por frame, equilibrio ~2.1 u/s con acelerador a fondo) que deja cruzar muy lento y permite salir; sin efecto en bots (no pasan por el infield) ni en el resto de la física; tests del freno en `truck-physics.test.ts`.
+- [x] 8.3. Textura de follaje de lúpulo (`public/sprites/hops-row.jpg`) y render de las hileras en `race-scene` como cajas 3D con textura repetida y sombra.
+
+## TASK-009 (REQ-004) — Líneas de borde continuas (change log v2)
+
+- [x] 9.1. Derivar `TrackData.edgeLines: RoadStrip[]` desde la `route` (offset a ambos lados del asfalto, polyline simplificada para no sobre-segmentar) para las cuatro pistas.
+- [x] 9.2. Render en `race-scene` usando las strips derivadas (línea continua, sin cortes en juntas, más visible) y tests de forma (dentro de bounds, sobre el borde del asfalto).

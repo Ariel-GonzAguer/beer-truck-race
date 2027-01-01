@@ -133,6 +133,16 @@ export interface TrackData {
   pickups: Vec2[];
   /** Floor chevron decals (direction arrows), pre-ramp ones are derived. */
   chevrons: ChevronMark[];
+  /**
+   * Decorative 3D rows in the infield (e.g. hop vines). Off-asphalt, no hard
+   * collision: trucks cross them but slow down heavily (see stepTruck).
+   */
+  rows?: AABB[];
+  /**
+   * Continuous painted edge lines derived from `route` (both sides of the
+   * asphalt). Rendered by the scene as thin flat strips.
+   */
+  edgeLines: RoadStrip[];
 }
 
 /** The start/finish strip sits this many units past the spawn, forward. */
@@ -263,6 +273,69 @@ function roadFromRoute(route: Vec2[], roadWidth: number, overlap = 5): RoadStrip
   return out;
 }
 
+/**
+ * Keeps only the direction-changing waypoints of a closed polyline so derived
+ * edge lines don't over-segment the long straights (collinear points dropped).
+ *
+ * @example
+ * simplifyClosedPolyline(route); // corners + curve samples only
+ */
+function simplifyClosedPolyline(route: Vec2[], minAngle = 0.12): Vec2[] {
+  const n = route.length;
+  const out: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = route[(i - 1 + n) % n]!;
+    const b = route[i]!;
+    const c = route[(i + 1) % n]!;
+    const d1x = b.x - a.x;
+    const d1z = b.z - a.z;
+    const d2x = c.x - b.x;
+    const d2z = c.z - b.z;
+    const cross = d1x * d2z - d1z * d2x;
+    const dot = d1x * d2x + d1z * d2z;
+    const angle = Math.atan2(Math.abs(cross), dot);
+    if (angle > minAngle) out.push(b);
+  }
+  if (out.length < 4) return [...route];
+  return out;
+}
+
+/**
+ * Offsets every point of a closed polyline sideways (left normal) so edge
+ * lines hug both borders of the asphalt.
+ *
+ * @example
+ * offsetClosedPolyline(route, 6.5); // inner border of the asphalt
+ */
+function offsetClosedPolyline(route: Vec2[], offset: number): Vec2[] {
+  const n = route.length;
+  return route.map((p, i) => {
+    const a = route[(i - 1 + n) % n]!;
+    const b = route[(i + 1) % n]!;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    return { x: p.x + (dz / len) * offset, z: p.z - (dx / len) * offset };
+  });
+}
+
+/**
+ * Continuous painted edge lines for a track: the racing line simplified,
+ * offset to both asphalt borders, then rendered as thin overlapping strips.
+ *
+ * @example
+ * buildEdgeLines(GRAND_ROUTE, GRAND_ROAD); // RoadStrip[] for both borders
+ */
+function buildEdgeLines(route: Vec2[], roadWidth: number): RoadStrip[] {
+  const simple = simplifyClosedPolyline(route);
+  const lines: RoadStrip[] = [];
+  for (const off of [roadWidth / 2 - 0.45, -(roadWidth / 2 - 0.45)]) {
+    const edge = offsetClosedPolyline(simple, off);
+    lines.push(...roadFromRoute([...edge, edge[0]!], 0.4, 1.6));
+  }
+  return lines;
+}
+
 /* ------------------------------------------------------------------ */
 /* brewery-yard: the original rectangular ring                         */
 /* ------------------------------------------------------------------ */
@@ -363,6 +436,7 @@ export const BREWERY_YARD: TrackData = {
     maxZ: YARD_HZ,
   },
   roadWidth: YARD_ROAD,
+  edgeLines: buildEdgeLines(YARD_ROUTE, YARD_ROAD),
   // Four straight strips: north/south full width, east/west inner span.
   road: [
     { x: 0, z: -YARD_CZ, w: YARD_CX * 2 + YARD_ROAD, d: YARD_ROAD },
@@ -547,6 +621,7 @@ export const GRAND_CIRCUIT: TrackData = {
     maxZ: GRAND_HZ,
   },
   roadWidth: GRAND_ROAD,
+  edgeLines: buildEdgeLines(GRAND_ROUTE, GRAND_ROAD),
   // Asphalt strips derived from the racing line: every consecutive pair of
   // waypoints becomes one (possibly rotated) strip with a small overlap;
   // the first waypoint is appended so the loop closes.
@@ -734,6 +809,7 @@ export const NEON_DOCKS: TrackData = {
   },
   bounds: { minX: -96, minZ: -76, maxX: 96, maxZ: 48 },
   roadWidth: NEON_ROAD,
+  edgeLines: buildEdgeLines(NEON_ROUTE, NEON_ROAD),
   road: roadFromRoute([...NEON_ROUTE, NEON_ROUTE[0]!], NEON_ROAD),
   // No tight hairpin on this layout: bounds block the truck, so no wall chains.
   walls: [],
@@ -901,6 +977,17 @@ export const HOPS_HILLS: TrackData = {
   },
   bounds: { minX: -90, minZ: -72, maxX: 90, maxZ: 50 },
   roadWidth: HOPS_ROAD,
+  edgeLines: buildEdgeLines(HOPS_ROUTE, HOPS_ROAD),
+  // Decorative hop-vine rows: 3D boxes running along z, evenly spaced in x.
+  // The floor texture no longer paints rows: every visible row of the field
+  // is one of these boxes (hop foliage, passable with heavy slowdown, see
+  // ROW_SPEED_KEEP in stepTruck), kept clear of every road strip and the dip.
+  rows: [-50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50].map((x) => ({
+    minX: x - 1.1,
+    minZ: -44,
+    maxX: x + 1.1,
+    maxZ: 18,
+  })),
   road: roadFromRoute([...HOPS_ROUTE, HOPS_ROUTE[0]!], HOPS_ROAD),
   // Wall hugs the OUTER edge of the wide hairpin only (inner walls trap bots).
   walls: [...wallChain(H_HOPS_HAIRPIN, HOPS_ROAD / 2 + 1.6, 2.6, 1)],
