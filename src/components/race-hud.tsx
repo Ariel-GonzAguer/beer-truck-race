@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { pb } from "../lib/pb";
-import { getCountdown } from "../game/countdown";
+import { countdownLive, getCountdown } from "../game/countdown";
 import { POWERUPS, POWERUP_IDS, type PowerUpId } from "../game/powerups";
 import { POST_CLEARANCE, START_LINE_OFFSET, TRACK_NAMES, getTrack } from "../game/track";
 import { LAPS_TO_FINISH } from "../game/lap-tracker";
@@ -18,7 +18,8 @@ import { useRaceStore } from "../stores/use-race-store";
  * <CountdownOverlay />
  */
 function CountdownOverlay() {
-  const [seconds, setSeconds] = useState<number | null>(3);
+  /** null = race started (hide); "loading" = scene not ready (logo only). */
+  const [seconds, setSeconds] = useState<number | null | "loading">("loading");
 
   useEffect(() => {
     let raf = 0;
@@ -27,6 +28,11 @@ function CountdownOverlay() {
       raf = requestAnimationFrame(tick);
       if (now - last < 100) return;
       last = now;
+      if (!countdownLive()) {
+        // Scene still loading (never wrote the countdown): keep the cover up.
+        setSeconds("loading");
+        return;
+      }
       const ms = getCountdown();
       setSeconds(ms > 0 ? Math.ceil(ms / 1000) : null);
     };
@@ -35,6 +41,7 @@ function CountdownOverlay() {
   }, []);
 
   if (seconds === null) return null;
+  const showNumber = seconds !== "loading";
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center">
       <img
@@ -43,13 +50,15 @@ function CountdownOverlay() {
         className="absolute inset-0 h-full w-full object-cover"
         data-testid="hud-countdown-logo"
       />
-      <p
-        className="chalk relative text-8xl font-black not-italic"
-        style={{ color: "#1a1612" }}
-        data-testid="hud-countdown"
-      >
-        {seconds > 3 ? "READY" : seconds}
-      </p>
+      {showNumber && (
+        <p
+          className="chalk relative text-8xl font-black not-italic"
+          style={{ color: "#1a1612" }}
+          data-testid="hud-countdown"
+        >
+          {typeof seconds === "number" && seconds > 3 ? "READY" : seconds}
+        </p>
+      )}
     </div>
   );
 }

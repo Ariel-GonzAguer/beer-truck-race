@@ -63,6 +63,11 @@
 
 - [x] Al iniciar cualquier carrera, el overlay del conteo muestra el logo de Gato Rojo Lab cubriendo toda la pantalla y los números del conteo en negro
 
+### VAL-013 (ALL) — Sin flashes de estado (change log v4)
+
+- [x] El overlay del conteo cubre el hueco de carga (sin flash de pista antes del logo)
+- [x] Las secciones protegidas muestran loader mientras la sesión se resuelve, sin flash de "Log in" para usuarios ya autenticados
+
 ## Results
 
 | VAL     | Resultado | Evidencia                                                                                                                                                                                                                                                          |
@@ -79,6 +84,7 @@
 | VAL-010 | PASS      | `truck-physics.test.ts` "rows slow the truck to a crawl but let it through" (equilibrio ~2.1 u/s con acelerador, coast ~0, airborne sin drag, fuera sin drag) + invariantes de filas fuera del asfalto en `track.test.ts`; QA visual `qa-phase10-hops-rows-v4.png` |
 | VAL-011 | PASS      | `track.test.ts` "derives continuous edge lines inside the bounds" para las 4 pistas; render desde `TrackData.edgeLines` (sin cortes en juntas); QA visual `qa-phase10-hops-rows-v4.png` y `qa-phase10-neon-docks-desktop.png`                                      |
 | VAL-012 | PASS      | Screenshot `.impeccable/qa-phase10-countdown-logo-full2.png`: overlay del conteo con logo full-screen y número negro; código en `race-hud.tsx` CountdownOverlay                                                                                                    |
+| VAL-013 | PASS      | Código: `countdownLive()` en `countdown.ts` + overlay cubre el hueco de carga; `authReady` en `use-auth-store.ts` con loaders en profile/room/lobby y placeholder en header; check del DOM en `/profile` autenticado sin tarjeta de login; batería verde (ronda 2) |
 
 ## Definition of done
 

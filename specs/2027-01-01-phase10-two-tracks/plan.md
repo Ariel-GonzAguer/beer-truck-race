@@ -59,3 +59,8 @@
 ## TASK-010 (ALL) — Logo de Gato Rojo Lab en el conteo (change log v3)
 
 - [x] 10.1. `CountdownOverlay` en `race-hud.tsx`: logo `public/gatoRojoLab.png` cubriendo toda la pantalla (`object-cover`) detrás del número; números del conteo en negro (color inline, `.chalk` pisa el color de Tailwind). Evidencia: `.impeccable/qa-phase10-countdown-logo-full2.png`.
+
+## TASK-011 (ALL) — Sin flashes de estado (change log v4)
+
+- [x] 11.1. `countdown.ts`: `countdownLive()` (escritura reciente) y `race-hud.tsx`: el overlay del conteo mantiene el logo durante el hueco de carga (primer paint a escena lista) en vez de flashear la pista.
+- [x] 11.2. `use-auth-store.ts`: `authReady` (resolución de sesión); `profile-page.tsx`, `room-page.tsx`, `lobby-page.tsx` y `site-header.tsx` muestran loader/placeholder en vez de la UI de "Log in" hasta que la sesión se resuelve. Verificado en `/profile` autenticado: sin tarjeta de login (check del DOM).

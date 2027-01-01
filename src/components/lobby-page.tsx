@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_TRACK, SELECTABLE_TRACK_IDS, TRACK_NAMES, type TrackId } from "../game/track";
 import { pb, recordEventSchema, roomSchema, type Room } from "../lib/pb";
 import { generateRoomCode, normalizeRoomCode } from "../lib/room-code";
+import { useAuthStore } from "../stores/use-auth-store";
 import { useLobbyStore } from "../stores/use-lobby-store";
 import { IconAlert, IconArrow, IconGarage, IconTicket, IconTruck } from "./icons";
 
@@ -127,15 +128,17 @@ export default function LobbyPage() {
     goToRoom(room.id);
   };
 
-  // The auth store rehydrates on mount; render a stable shell until then to
-  // avoid an SSR/client hydration mismatch.
+  // The auth store rehydrates on mount; render a stable loader until the
+  // session is resolved (authReady) to avoid an SSR/client hydration mismatch
+  // and the logged-out flash.
   const [mounted, setMounted] = useState(false);
+  const authReady = useAuthStore((s) => s.authReady);
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) {
-    return <main className="opacity-0">Loading lobby…</main>;
+  if (!mounted || !authReady) {
+    return <main className="opacity-70">Loading lobby…</main>;
   }
 
   if (!user) {

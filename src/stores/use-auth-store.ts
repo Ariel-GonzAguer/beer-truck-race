@@ -10,6 +10,9 @@ interface AuthState {
   unverified: boolean;
   /** True after a successful account creation waiting for email verification. */
   verificationSent: boolean;
+  /** True once the initial session resolution finished: protected pages show
+   * a loader until then instead of flashing the logged-out UI. */
+  authReady: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   /** Asks PocketBase to send a fresh verification email. PB answers 204 without revealing whether the email exists. */
@@ -61,6 +64,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   error: null,
   unverified: false,
   verificationSent: false,
+  authReady: false,
 
   login: async (email, password) => {
     set({ loading: true, error: null, unverified: false });
@@ -68,7 +72,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       await pb.collection("users").authWithPassword(email, password);
       const me = currentUser();
       if (me) void syncPlayerName(me.id, me.name);
-      set({ user: me, loading: false });
+      set({ user: me, loading: false, authReady: true });
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (status === 403) {
@@ -76,9 +80,15 @@ export const useAuthStore = create<AuthState>((set) => ({
           error: "Your email isn't verified yet. Check your inbox for the verification link.",
           unverified: true,
           loading: false,
+          authReady: true,
         });
       } else {
-        set({ error: "Invalid email or password", unverified: false, loading: false });
+        set({
+          error: "Invalid email or password",
+          unverified: false,
+          loading: false,
+          authReady: true,
+        });
       }
     }
   },
@@ -104,12 +114,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: () => {
     pb.authStore.clear();
-    set({ user: null, error: null, unverified: false, verificationSent: false });
+    set({ user: null, error: null, unverified: false, verificationSent: false, authReady: true });
   },
 
   refresh: async () => {
     if (!pb.authStore.isValid) {
-      set({ user: null });
+      set({ user: null, authReady: true });
       return;
     }
     try {
@@ -117,10 +127,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       const parsed = userSchema.safeParse(record.record);
       const me = parsed.success ? parsed.data : null;
       if (me) void syncPlayerName(me.id, me.name);
-      set({ user: me });
+      set({ user: me, authReady: true });
     } catch {
       pb.authStore.clear();
-      set({ user: null });
+      set({ user: null, authReady: true });
     }
   },
 }));

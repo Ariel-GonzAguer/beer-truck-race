@@ -16,6 +16,7 @@ import { IconDoor, IconTruck } from "./icons";
  */
 export function SiteHeader() {
   const user = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.authReady);
   const logout = useAuthStore((s) => s.logout);
   const refresh = useAuthStore((s) => s.refresh);
 
@@ -44,7 +45,13 @@ export function SiteHeader() {
           Beer Truck Race
         </span>
       </Link>
-      {user ? (
+      {/* Session unresolved: keep the slot empty instead of flashing "Log in". */}
+      {!authReady ? (
+        <span
+          aria-hidden
+          className="h-8 w-24 rounded-lg border border-[var(--brewpub-steel-dim)] opacity-40"
+        />
+      ) : user ? (
         <div className="flex items-center gap-3 text-sm">
           <a
             href="/profile"

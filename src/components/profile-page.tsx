@@ -30,6 +30,7 @@ interface ProfileData {
  */
 export default function ProfilePage() {
   const authUser = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.authReady);
   const refresh = useAuthStore((s) => s.refresh);
   const [data, setData] = useState<ProfileData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +84,12 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, []);
+
+  // Session resolution (SSR render + hydration included) shows a loader; the
+  // logged-out card only appears once the auth state is actually resolved.
+  if (!authReady) {
+    return <main className="opacity-70">Loading profile…</main>;
+  }
 
   if (!authUser && !data) {
     return (

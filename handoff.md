@@ -2,95 +2,106 @@
 
 ## Metadata
 
-- Updated (UTC): 2027-01-01T05:30:00Z
+- Updated (UTC): 2027-01-01T16:20:00Z
 - Author: sdd-dl orchestrator agent (OpenCode, GLM) para Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main @ d1ce996 (pusheado; working tree limpio)
-- Status: COMPLETE (fases 8 y 9 cerradas; pipeline de deploy en manos de Ariel)
+- Git branch / HEAD: main @ 1d49547; working tree con cambios v4 sin commitear (ver Changes)
+- Status: WAITING_APPROVAL (Phase 10 `validated`; falta commit del change log v4, changelog y merge con permiso de Ariel)
 
 ## Original objective
 
-Cerrar Phases 8-9 con flujo SDD: verificación de email + fixes de gameplay/UI (Phase 8) y el circuito extenso grand-circuit (Phase 9), más los fixes que surgieron en prod (podios distintos, siglas CP, steer táctil invertido). Ariel corre el deploy con `pnpm deploy:full`.
+Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `hops-hills`), selector de pista del host en la creación de sala, `rooms.trackId` en PB, y los agregados post-validación que pidió Ariel (hileras de lúpulo 3D medio-sólidas, líneas de borde continuas, logo Gato Rojo Lab en el conteo, sin flashes de estado).
 
 ## Current state
 
-- Phase 9 (`specs/2026-12-31-phase9-grand-circuit/`): `merged`. 9/9 VAL PASS confirmados por el validador independiente; merge fast-forward a `main` y push (`d1ce996`). Roadmap: Phase 9 completa.
-- Phase 8 (`specs/2026-12-31-phase8-email-verification/`): implementación mergeada junto con la 9; los VALs de esa fase quedaron validados por corridas previas (quedó el gate humano del click real del link de verificación ya cubierto en prod).
-- Deploy: Ariel lo corre él mismo con `pnpm deploy:full` (batería + `node scripts/deploy-netlify.mjs`, exige `NETLIFY_SITE_ID` y `VITE_POCKETBASE_URL` en `.env`). Último estado conocido: corría su deploy al cierre; si el build salió antes del commit `3f9ab59`, le falta el fix del podio y los otros dos (relanzar `pnpm deploy:full` desde `main`).
-- Roadmap siguiente: Phases 10-12 definidas y pendientes (2 pistas nuevas, UI videojera, 4 vehículos).
+- Phase 10 (`specs/2027-01-01-phase10-two-tracks/`): `state: validated`. 30/30 TASKs, 13/13 VAL PASS con evidencia, 0 BLOCKING, trazabilidad sin gaps (`status.js` / `trace.js` limpios).
+- Validación independiente: ronda 1 (9/9 VAL, subagente sdd-dl-validator) y ronda 2 delta (VAL-010/011 PASS). VAL-012/013 verificados por el implementador con screenshots y checks del DOM (paso pendiente de confirmar por validador si Ariel lo quiere).
+- Commits de la fase ya en `main` (pusheados por Ariel): `a50e721` (pistas + contrato), `e0e1145`/`848ac1a` (QA + specs), `c092140` (hileras + líneas de borde), `1d49547` (logo en conteo).
+- Working tree SIN commitear (change log v4): fixes de flashes (`countdownLive()` + `authReady`), specs actualizadas (change log v4, TASK-010/011, VAL-012/013), un screenshot de QA. Ver `git status --porcelain`.
+- Roadmap: Phase 10 por tildar al hacer merge; Phases 11 (UI videojera) y 12 (4 vehículos) pendientes.
+- CHANGELOG.md: marker `sdd-changelog:last-commit=6335ce5...` (viejo): al cerrar la fase hay que correr `changelog.js` y corregir el marker al SHA real.
 
 ## Decisions and constraints
 
-- Deploy lo ejecuta Ariel, no el agente. Commit/push/merge sí los hace el agente con pedido explícito.
-- pnpm (nunca npm/yarn), TypeScript strict, Waku + Phaser 4 World3D, Zustand, PocketBase `pb-beer-race` en la VPS (`gatorojo-vps`, puerto 8094, dir `/var/lib/pocketbase/pb-beer-race/pb_data`).
-- Copys de juego en español (power-ups) y labels de UI en inglés; specs y handoff en español.
-- Los mail templates y campos de colecciones viven en PocketBase: cambios via PATCH de superuser (hot) + migración nueva en `pb_migrations/` del VPS. Credenciales superuser en `/etc/pocketbase/pb-beer-race/admin-credentials` (no copiar valores).
-- El changelog usa marker SHA en CHANGELOG.md (`sdd-changelog:last-commit`): tiene prioridad sobre `--base`; si apunta a un commit muerto, editar el marker con el SHA completo real.
+- Deploy lo ejecuta Ariel con `pnpm deploy:full`. Commit/push/merge solo con pedido explícito de Ariel.
+- pnpm, TypeScript strict, Waku + Phaser 4 World3D, Zustand, zod; sin Next.js; UI en inglés, specs/handoff en español.
+- PocketBase `pb-beer-race` en la VPS (`gatorojo-vps`, puerto 8094): cambios de colecciones via PATCH de superuser (hot) + migración versionada en `pb_migrations/`; credenciales superuser en `/etc/pocketbase/pb-beer-race/admin-credentials` (no copiar valores).
+- Hardening PB vigente (otro agente, 2027-01-01): reglas de rooms/races/player_stats/player_names fijadas por migración `1798800000_security_hardening_rules.js` + hooks `rooms-guard.pb.js`/`signup-guard.pb.js`; rate limits activos (*:auth 2/3s da 429 al superuser, /api/ 1200/10s contempla los publishes a 12 Hz). NO tocar reglas, PB_ORIGINS ni override.conf sin revisar esa config.
+- CORS de PB acepta `http://localhost:3000` de forma TEMPORAL para QA local: quitarlo al cerrar la fase (está en `/etc/systemd/system/pocketbase@pb-beer-race.service.d/override.conf` flag `--origins` + `PB_ORIGINS` en env).
+- `rooms.trackId` en PB: campo text opcional (id `text1636234320`), migración `1798833400_updated_rooms.js`; salas viejas sin el campo caen a `grand-circuit` por el zod `.catch(DEFAULT_TRACK)`.
+- UX de flashes: `authReady` en `use-auth-store` + loaders en páginas protegidas; `countdownLive()` en `countdown.ts` mantiene el logo del conteo durante el hueco de carga.
 
 ## Changes made
 
 ### Files
 
-- `src/game/track.ts`: TrackData v2 data-driven (`road` strips rotados, `walls`, `route`, `pickups`, `chevrons`, `roadWidth`, `id`); brewery-yard migrado; grand-circuit nuevo (bounds 300x220, roadWidth 14, curvas en S, hairpin r16 con pared exterior, 4 gates, 4 ramps, 8 botSpawns); `getTrack(id)` con fallback a grand-circuit; `TRACK_IDS`/`DEFAULT_TRACK`.
-- `src/game/bot-driver.ts`: ruta por track (`track.route`), recovery anti-descarrilamiento (>20 unidades re-ancla al waypoint global más cercano), lanes `[-4.4, -1.5, 1.5, 4.4]`.
-- `src/game/truck-physics.ts`: colisión con `track.walls`; `resolveTruckPair` damp solo si velocidad de cierre > 2.5 (fix de bots pegados a 0.8 u/s, preexistente).
-- `src/game/race-scene.ts`: asfalto/bordes/chevrons/arco/gates/pickups data-driven; countdown 3-2-1 (`COUNTDOWN_MS`, public via `src/game/countdown.ts`); re-rank del podio al llegar `finished` de otro humano (`finalRanked` Set); labels 3D "Check Point N".
-- `src/components/race-hud.tsx`: minimapa data-driven (strips rotados en canvas, pads, gates, chequera derivada del spawn), label del track por `track.id`, "Check Point" en next-label y minimapa, countdown overlay.
-- `src/components/race-body.tsx`: `?track=` param (QA del yard), default grand-circuit, online resuelve trackId con fallback.
-- `src/components/room-page.tsx`: races creadas con `trackId: "grand-circuit"`; `gotoRace` sondea 12x400ms (joiner por código ya no queda trabado).
-- `src/components/touch-controls.tsx`: signo de steer de los botones corregido (+1 = izquierda, como el teclado).
-- `src/lib/pb.ts`: `raceStateSchema.checkpointIndex` max(7), `raceSchema.botCount` max(7).
-- `src/game/track.test.ts` (nuevo): invariantes de geometría de ambas pistas (route cerrado, gates sobre la ruta, strips cubren ruta, spawns/pickups/ramps sobre asfalto).
-- `specs/2026-12-31-phase9-grand-circuit/`: spec completa (4 REQs, 23/23 tasks, validation 9/9 PASS, state merged).
-- `specs/constitution/roadmap.md`: Phases 9-12 definidas; Phase 9 ticked. `mission.md`: próxima acción Phase 10.
-- `CHANGELOG.md`: secciones Phases 8-9; marker actualizado a `d1ce996` (el próximo deploy/merge regenerará desde ahí).
-- `.impeccable/validation/p9-battery.log`: output real de la batería (5 checks exit 0 sobre 6335ce5).
-- `.impeccable/review/p9-*.png`: evidencia visual (spawn, curva SE, hairpin, minimapa, gameplay con power-up).
+- `src/game/track.ts`: `NEON_DOCKS` y `HOPS_HILLS` (TrackData completos), `TrackData.theme` (piso/cielo/luces/acento), `TrackData.rows?` (11 hileras de lúpulo a lo largo de z en el infield), `TrackData.edgeLines` (líneas de borde continuas derivadas con `buildEdgeLines`/`simplifyClosedPolyline`/`offsetClosedPolyline`), `TRACK_IDS` de 4 pistas, `SELECTABLE_TRACK_IDS` (sin brewery-yard), `TRACK_NAMES`, `isTrackId`; `id: TrackId`; `obstacles: []` en hops-hills.
+- `src/game/truck-physics.ts`: `ROW_SPEED_KEEP = 0.9` (freno fuerte dentro de hileras, solo en suelo, equilibrio ~2.1 u/s).
+- `src/lib/pb.ts`: `trackIdSchema` (enum + `.catch(DEFAULT_TRACK)`) en rooms y races; `roomSchema.trackId`.
+- `src/stores/use-lobby-store.ts`: `createRoom(..., trackId)`.
+- `src/components/lobby-page.tsx`: selector de pista (`track-select`), label de pista en salas, loader por `authReady`.
+- `src/components/room-page.tsx`: badge `room-track`, race con `getTrack(room.trackId).id`, loader por `authReady`.
+- `src/components/race-hud.tsx`: HUD/minimapapa leen `theme` (acento en labels), `hud-track-name`, overlay del conteo con logo full-screen y número negro; cover durante el hueco de carga.
+- `src/game/race-scene.ts`: piso/cielo/luces/fog del `theme`; render de `edgeLines`; hileras como cadenas de cubos con `tex-hops-row` (preloads en `preload()`); `preload` condicional de texturas por pista.
+- `src/game/countdown.ts`: `writtenAt` + `countdownLive()`.
+- `src/stores/use-auth-store.ts`: `authReady` en login/logout/refresh.
+- `src/components/site-header.tsx`: placeholder del slot de sesión mientras `!authReady`.
+- `src/components/profile-page.tsx`: gate de `authReady` (loader).
+- `src/game/track.test.ts` / `src/lib/pb.test.ts` (nuevo) / `src/game/bot-driver.test.ts` / `src/game/truck-physics.test.ts`: tests de forma, contrato zod/getTrack, bots 3 vueltas >85% on-road en las pistas nuevas, freno de hileras, edgeLines en bounds.
+- `specs/2027-01-01-phase10-two-tracks/`: requirements (change log v4), plan (30 tasks), validation (13/13 PASS), state (validated).
+- `public/sprites/`: `neon-floor.jpg`, `neon-sky.jpg`, `hops-floor.jpg` (regenerado sin filas pintadas), `hops-sky.jpg`, `hops-row.jpg` (follaje de lúpulo); `public/gatoRojoLab.png` (logo del conteo, aportado por Ariel).
+- `.impeccable/validation/phase10-battery-log.md` (ronda 2) y `phase10-online-qa.md` (QA online real); screenshots `qa-phase10-*.png`.
 
 ### Environment or external systems
 
-- VPS PocketBase `pb-beer-race`: `race_states.checkpointIndex` campo a max 7 (hot-patch + migraciones `1798767200_updated_race_states_cp3.js` y `1798767300_updated_race_states_cp7.js`); verificado con escrituras reales cp=3 y cp=4 + user QA efímero borrado. Mail de verificación con botón rojo `#e05252` (estilo inline + migración `1798767100_updated_users_red_btn.js`).
-- GitHub: `main` @ d1ce996 y rama `feature/phase8-closeout` pusheadas.
+- VPS PB: campo `rooms.trackId` (migración `1798833400_updated_rooms.js`), CORS temporal `localhost:3000`, hardening + backup `/root/pb-beer-race-pre-hardening-20270101-193235.json`.
+- QA online real en las pistas nuevas: races `basj6mrhtebj6mg` (neon-docks, race_results pos 1, 255.35s) y `afo0z9k9n30s31x` (hops-hills, pos 8, 178.49s); usuario de prueba `qa-phase10@beertruckrace.dev` verificado y activo (queda en PB).
+- Salas de prueba dejadas en `status: closed`; races viejas quedaron `status: pending` (no tocadas).
 
 ## Verification
 
-| Check                             | Result       | Evidence                                                                                             |
-| --------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`                  | PASS         | exit 0 (`.impeccable/validation/p9-battery.log`)                                                     |
-| `pnpm lint` + `pnpm format:check` | PASS         | exit 0, "All matched files use the correct format" (mismo log)                                       |
-| `pnpm test`                       | PASS         | 82/82 (10 archivos; incluye invariants de pista y vuelta completa en grand)                          |
-| `pnpm build`                      | PASS         | exit 0; chunk race-scene ~1.58MB sin crecimiento (deuda conocida)                                    |
-| Bots en grand (7, en vivo)        | PASS         | laps completados (todos lap 2 ~45s), stuck 0, offRoad 0                                              |
-| Escrituras PB cp=3/cp=4           | PASS         | Server aceptó `checkpointIndex` 3 y 4 con `finished: true`; users QA efímeros borrados               |
-| Podio consistente                 | PASS         | Fix `finalRanked` re-rankea al llegar finished remoto; pendiente de confirmar en prod tras el deploy |
-| Validación independiente          | PASS         | 9/9 VAL confirmados por `sdd-dl-validator` (auditoría del log + grep del código)                     |
-| Deploy en prod con fixes finales  | NOT EXECUTED | Ariel estaba corriendo `pnpm deploy:full` al cierre; si el build salió antes de `3f9ab59`, relanzar  |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `pnpm typecheck` | PASS | exit 0 (ronda 2, battery log) |
+| `pnpm lint` + `pnpm format:check` | PASS | exit 0, 115 files (ronda 2) |
+| `pnpm test` | PASS | 125/125 tests (ronda 2) |
+| `pnpm build` | PASS | exit 0; chunk race-scene ~7.9MB / gzip 1.42MB (deuda conocida) |
+| QA online neon-docks + hops-hills | PASS | `.impeccable/validation/phase10-online-qa.md`: races con race_results y race_states sin errores de validación |
+| Validación independiente | PASS | 9/9 ronda 1 + delta VAL-010/011 (subagente sdd-dl-validator) |
+| Hileras atravesables muy lento | PASS | `truck-physics.test.ts` (equilibrio ~2.1 u/s, coast ~0, airborne sin drag) |
+| QA visual conteo/logo | PASS | `.impeccable/qa-phase10-countdown-logo-full2.png` (logo full-screen + número negro) |
+| Sin flash de login en `/profile` | PASS | check del DOM: contenido de perfil, sin tarjeta "Who's driving" ni "Log in" |
+| Changelog de la fase | NOT EXECUTED | marker de CHANGELOG.md viejo (6335ce5); correr tras el commit de v4 |
 
 ## Next steps
 
-1. Confirmar que el deploy de Ariel incluye `d1ce996` (fixes de podio, Check Point, steer táctil). Si no: relanzar `pnpm deploy:full` desde `main`.
-2. Verificar en prod con 2 jugadores: mismo podio al final, labels "Check Point N", steer móvil correcto.
-3. Phase 10 (siguiente según roadmap): `specs/2026-12-31-phase10-<kebab>/` con selector de pista en la sala + 2 pistas nuevas (`dockside`, `hops-hills` propuestos). Reutilizar los helpers de `track.ts` (linePoints/arcPoints/wallChain/roadFromRoute) y el patrón TrackData v2.
-4. Deuda conocida (post-MVP): chunk race-scene ~1.58MB, sprites .jpg sin comprimir, CI.
+1. Pedir permiso a Ariel y: commitear el change log v4 (conventional commit, ej. `fix: loaders de sesión y cover del conteo sin flashes`), correr `node $HOME/.config/opencode/sdd-dl/scripts/changelog.js --base <SHA>` revisando el marker (apuntarlo al SHA completo real), y mergear (Phase 10 está en `main`; el merge equivale a dejar `main` en el último commit y tick de Phase 10 en `specs/constitution/roadmap.md`, `state: merged`).
+2. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio) al cerrar la fase.
+3. Ariel corre `pnpm deploy:full` para llevar Phase 10 a producción.
+4. Phase 11 (UI videojera) según roadmap; Phases 12 (4 vehículos) después.
+5. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página.
 
 ## Risks and blockers
 
-- Si el deploy de Ariel salió antes de `3f9ab59` (podio), prod tiene el podio desincronizado: relanzar deploy.
-- El hairpin usa pared exterior solamente (la interior se omitió porque trababa bots): un humano puede cortar el interior de la horquilla (lo castiga el orden de checkpoints).
-- HMR de Vite puede duplicar la instancia de `use-race-store` entre el scene (dynamic import) y el HUD al editar con la página viva: síntoma HUD congelado en ceros; full reload lo resuelve (en build de producción no existe).
-- La rama `feature/phase8-closeout` sigue en origin (no borrada a pedido implícito).
+- CORS de PB con `localhost:3000` temporal: si queda, es una apertura de seguridad; quitarlo tras el QA.
+- El freno de hileras aplica a bots de facto (no cruzan el infield); si en el futuro una route cruza hileras, revisar el freno para bots.
+- HMR de Vite duplica `use-race-store` entre scene y HUD (síntoma HUD en ceros): full reload lo resuelve; no existe en build.
+- El QA del cover del conteo (hueco de carga) se verificó por código y check del DOM, no se capturó screenshot del instante (la ventana son 3s y la latencia de las herramientas la pierde); Ariel puede confirmarlo al iniciar una carrera.
+- Validador independiente no confirmó VAL-012/013 (los marcó el implementador): si Ariel quiere, re-spawnear `sdd-dl-validator` para el delta v3/v4 antes del merge.
+- Race `race_states` publican continuamente aunque el jugador no termine: una carrera abandonada queda publicando (ya conocido, no de esta fase).
 
 ## Resume checklist
 
 1. Read the project instructions and this handoff.
-2. Verify branch (`main` @ d1ce996), working tree limpio, y `specs/2026-12-31-phase9-grand-circuit/state.md` = merged.
-3. Confirmar el deploy de Ariel (site Netlify) incluye los fixes finales.
-4. Empezar por el primer pendiente: Phase 10 feature spec (o el fix de deploy si falta).
+2. Verify branch (`main` @ 1d49547), working tree (cambios v4 sin commitear) y `specs/2027-01-01-phase10-two-tracks/state.md` = validated.
+3. Confirmar con Ariel el permiso de commit + changelog + merge (y quitar el CORS temporal).
+4. Empezar por el primer pendiente: commit de v4 y changelog.
 
 ## References
 
-- `specs/2026-12-31-phase9-grand-circuit/` (spec activa, state merged)
-- `specs/2026-12-31-phase8-email-verification/requirements.md` (change log con los fixes online)
-- `specs/constitution/roadmap.md` (Phases 10-12)
-- `.impeccable/validation/p9-battery.log` y `.impeccable/review/p9-*.png` (evidencia)
-- `CHANGELOG.md` (secciones Phases 8-9)
+- `specs/2027-01-01-phase10-two-tracks/` (spec activa: requirements change log v4, plan 30 tasks, validation 13/13, state validated)
+- `.impeccable/validation/phase10-battery-log.md` y `phase10-online-qa.md` (evidencia de la batería y QA online)
+- `.impeccable/qa-phase10-*.png` (screenshots: pistas, hileras, conteo, podios)
+- `specs/constitution/roadmap.md` (Phase 10 por tildar; Phases 11-12)
+- `CHANGELOG.md` (marker a corregir al regenerar)
+- `handoff.md` previo (Phases 8-9) fue reemplazado por este snapshot; el historial vive en git y CHANGELOG.

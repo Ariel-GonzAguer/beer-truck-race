@@ -58,6 +58,7 @@ async function gotoRace(roomId: string): Promise<void> {
  */
 export default function RoomPage({ roomId }: { roomId: string }) {
   const authUser = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.authReady);
   const refreshAuth = useAuthStore((s) => s.refresh);
   const joinRoom = useLobbyStore((s) => s.joinRoom);
   const leaveRoom = useLobbyStore((s) => s.leaveRoom);
@@ -251,6 +252,11 @@ export default function RoomPage({ roomId }: { roomId: string }) {
       // Clipboard unavailable (permissions/insecure context): ignore.
     }
   };
+
+  // Session resolution (SSR render + hydration included) shows a loader.
+  if (!authReady) {
+    return <main className="opacity-70">Loading room…</main>;
+  }
 
   if (status === "loading") {
     return <main className="opacity-70">Loading room…</main>;
