@@ -9,18 +9,24 @@ export interface RaceSession {
   botCount?: number;
   myUserId?: string;
   /**
-   * Shared race start instant (epoch ms), set by the host when creating the
-   * race record so every client counts down to the same wall-clock moment.
+   * Shared race start instant (epoch ms), announced by the host once every
+   * room player reports its scene loaded (or the ready timeout expires), so
+   * every client counts down to the same wall-clock moment.
    */
   startAt?: number;
 }
 
 /**
- * Grace between creating the race record and the green light: gives every
- * client time to navigate to the race page and load the scene. The host
- * writes `startAt = Date.now() + RACE_START_DELAY_MS` on creation.
+ * Lead between announcing the shared start instant and the green light:
+ * fits the 3-2-1 countdown (a brief READY, then 3, 2, 1).
  */
-export const RACE_START_DELAY_MS = 8000;
+export const RACE_START_LEAD_MS = 3500;
+
+/**
+ * Host waits at most this long for every room seat to report its scene
+ * loaded before starting anyway (e.g. a player that closed the tab).
+ */
+export const RACE_READY_TIMEOUT_MS = 10000;
 
 let session: RaceSession = {};
 

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { TRACK_NAMES, getTrack } from "../game/track";
-import { RACE_START_DELAY_MS } from "../game/race-session";
 import { pb, recordEventSchema, roomPlayerSchema, roomSchema, type Room } from "../lib/pb";
 import { useAuthStore } from "../stores/use-auth-store";
 import { useLobbyStore } from "../stores/use-lobby-store";
@@ -81,6 +80,9 @@ export default function RoomPage({ roomId }: { roomId: string }) {
   useEffect(() => {
     let cancelled = false;
     const unsubs: Array<() => void> = [];
+    // Prefetch the 3D race scene while everyone waits in the room: the
+    // race-page navigation then has the scene chunk already cached.
+    void import("../game/race-scene");
 
     /** userId -> display name cache, shared by list and realtime paths. */
     const names = new Map<string, string>();
@@ -232,9 +234,6 @@ export default function RoomPage({ roomId }: { roomId: string }) {
       status: "pending",
       botSeed,
       botCount,
-      // Shared start instant: every client counts down to the same moment,
-      // so race clocks and finish times are comparable across clients.
-      startAt: Date.now() + RACE_START_DELAY_MS,
     });
     window.location.assign(`/race/${race.id}`);
   };

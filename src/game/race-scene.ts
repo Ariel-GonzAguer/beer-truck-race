@@ -29,7 +29,7 @@ import {
   type ActiveEffect,
   type PowerUpId,
 } from "./powerups";
-import { takeRaceSession } from "./race-session";
+import { RACE_READY_TIMEOUT_MS, RACE_START_LEAD_MS, takeRaceSession } from "./race-session";
 import { buildBunting, buildCrateStack, buildLightTowers } from "./scenery";
 import {
   finishGate,
@@ -184,6 +184,16 @@ export class RaceScene extends Phaser.Scene {
   private remoteNames = new Map<string, string>();
   private unsubStates: (() => void) | null = null;
 
+  // Pre-start load handshake (online races without startAt on the record yet).
+  private isHost = false;
+  private hostReady = false;
+  private hostStarting = false;
+  private expectedPlayers = new Set<string>();
+  private loadedPlayers = new Set<string>();
+  private hostTimer: number | null = null;
+  private startFallbackTimer: number | null = null;
+  private unsubRaces: (() => void) | null = null;
+
   constructor() {
     super("RaceScene");
   }
@@ -195,7 +205,7 @@ export class RaceScene extends Phaser.Scene {
     this.botSeed = data.botSeed ?? 1;
     this.botCount = data.botCount ?? (data.raceId ? 0 : 7);
     this.myUserId = data.myUserId ?? pb.authStore.record?.id ?? null;
-    this.sharedStartAt = typeof data.startAt === "number" ? data.startAt : null;
+    this.sharedStartAt = typeof data.startAt === "number" && data.startAt > 0 ? data.startAt : null;
   }
 
   preload(): void {
@@ -450,22 +460,22 @@ export class RaceScene extends Phaser.Scene {
     window.addEventListener("btr-use-powerup", this.onUsePowerUp);
 
     this.lapTracker = createLapTracker(this.track);
-    const nowMs = Date.now();
-    // Shared start instant: all clients count down to the same wall-clock
-    // moment (offline falls back to a local 3 s countdown).
-    this.raceStartAt = this.sharedStartAt ?? nowMs + COUNTDOWN_MS;
-    const countdownLeftMs = Math.max(0, this.raceStartAt - nowMs);
-    // Phaser-time origin for local timers (effects, stuns, puddles).
-    this.raceStart = this.time.now + countdownLeftMs;
-    this.lapStartAt = this.raceStartAt;
+    // Shared start instant: legacy/offline races already know it (or use a
+    // local 3 s countdown). Online races without startAt run the load
+    // handshake instead: raceStartAt stays 0 until the host announces it.
+    if (this.sharedStartAt !== null) {
+      this.applySharedStart(this.sharedStartAt);
+    } else if (!this.online) {
+      this.applySharedStart(Date.now() + COUNTDOWN_MS);
+    }
 
     if (import.meta.env.DEV) {
       (window as unknown as { __raceScene?: RaceScene }).__raceScene = this;
     }
 
-    // Subscribe to remote humans' states in online mode.
+    // Online mode: subscribe to remote states + run the start handshake.
     if (this.online && this.raceId) {
-      void this.subscribeStates();
+      void this.setupOnline();
     }
 
     // Keep the World3D render target matched to the full-window canvas.
@@ -474,6 +484,12 @@ export class RaceScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStates?.();
       this.unsubStates = null;
+      this.unsubRaces?.();
+      this.unsubRaces = null;
+      if (this.hostTimer !== null) window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+      if (this.startFallbackTimer !== null) window.clearTimeout(this.startFallbackTimer);
+      this.startFallbackTimer = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
       if (this.onUsePowerUp) window.removeEventListener("btr-use-powerup", this.onUsePowerUp);
       if (import.meta.env.DEV) {
@@ -489,6 +505,181 @@ export class RaceScene extends Phaser.Scene {
   /** Shared race clock: ms elapsed since the common start instant. */
   private raceElapsedMs(): number {
     return Math.max(0, Date.now() - this.raceStartAt);
+  }
+
+  /** Locks in the shared race start instant (idempotent). */
+  private applySharedStart(startAt: number): void {
+    if (this.raceStartAt !== 0 || !Number.isFinite(startAt) || startAt <= 0) return;
+    const nowMs = Date.now();
+    this.raceStartAt = startAt;
+    const countdownLeftMs = Math.max(0, startAt - nowMs);
+    // Phaser-time origin for local timers (effects, stuns, puddles).
+    this.raceStart = this.time.now + countdownLeftMs;
+    this.lapStartAt = startAt;
+    if (this.hostTimer !== null) {
+      window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+    }
+    if (this.startFallbackTimer !== null) {
+      window.clearTimeout(this.startFallbackTimer);
+      this.startFallbackTimer = null;
+    }
+    this.unsubRaces?.();
+    this.unsubRaces = null;
+  }
+
+  /**
+   * Online boot: subscribe remote states, register presence, then wait for
+   * the shared start (or coordinate it if this client is the host).
+   */
+  private async setupOnline(): Promise<void> {
+    await this.subscribeStates();
+    if (!this.raceId) return;
+    if (this.raceStartAt !== 0) return; // legacy race with a shared start already set
+    try {
+      await this.registerPresence();
+    } catch {
+      // continue; state row is created on the first publish if missing
+    }
+    let roomId: string | null = null;
+    try {
+      const race = await pb.collection("races").getOne(this.raceId);
+      const rawRecord = race as { room?: unknown; startAt?: unknown };
+      roomId = typeof rawRecord.room === "string" ? rawRecord.room : null;
+      const announced = typeof rawRecord.startAt === "number" ? rawRecord.startAt : 0;
+      if (announced > 0) {
+        this.applySharedStart(announced);
+        return;
+      }
+      // Learn the shared start when the host announces it.
+      this.unsubRaces = await pb.collection("races").subscribe(this.raceId, (e) => {
+        const event = recordEventSchema.safeParse(e);
+        if (!event.success || event.data.action === "delete") return;
+        const startAt = event.data.record.startAt;
+        if (typeof startAt === "number" && startAt > 0) this.applySharedStart(startAt);
+      });
+    } catch {
+      // No channel to receive the start; the fallback timer still starts locally.
+    }
+    // Safety net: never stay stuck on the cover if the host cannot announce.
+    this.startFallbackTimer = window.setTimeout(() => {
+      this.startFallbackTimer = null;
+      if (this.raceStartAt === 0) this.applySharedStart(Date.now() + COUNTDOWN_MS);
+    }, RACE_READY_TIMEOUT_MS + 5000);
+    if (!roomId || !this.myUserId) return;
+    try {
+      const room = await pb.collection("rooms").getOne(roomId);
+      const owner = (room as { owner?: unknown }).owner;
+      if (owner !== this.myUserId) return;
+      this.isHost = true;
+      await this.coordinateStart(roomId);
+    } catch {
+      // host coordination failed; the timers above still start the race
+    }
+  }
+
+  /** Registers my presence for this race before the start (race_states row). */
+  private async registerPresence(): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    const payload = {
+      race: this.raceId,
+      user: this.myUserId,
+      x: Math.round(this.state.x * 100) / 100,
+      z: Math.round(this.state.z * 100) / 100,
+      heading: Math.round(this.state.heading * 1000) / 1000,
+      speed: 0,
+      lap: 1,
+      checkpointIndex: 0,
+      position: 1,
+      finished: false,
+      vehicleId: this.myVehicle.id,
+    };
+    try {
+      const created = await pb.collection("race_states").create(payload);
+      this.stateId = String(created.id);
+    } catch {
+      try {
+        const existing = await pb
+          .collection("race_states")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
+        this.stateId = String(existing.id);
+      } catch {
+        // best effort; publishState retries creating on the first tick
+      }
+    }
+  }
+
+  /** Tracks that a human's scene is loaded for this race (before the start). */
+  private notePresence(userId: string): void {
+    if (this.raceStartAt !== 0) return;
+    this.loadedPlayers.add(userId);
+    this.checkAllLoaded();
+  }
+
+  /** Host: waits for every room seat to load, then announces the shared start. */
+  private async coordinateStart(roomId: string): Promise<void> {
+    if (this.raceStartAt !== 0) return;
+    if (this.hostTimer === null) {
+      this.hostTimer = window.setTimeout(() => {
+        this.hostTimer = null;
+        void this.hostStartRace();
+      }, RACE_READY_TIMEOUT_MS);
+    }
+    const userId = this.myUserId;
+    if (!userId) return;
+    this.loadedPlayers.add(userId);
+    try {
+      const seats = await pb.collection("room_players").getList(1, 50, {
+        filter: `room = '${roomId}'`,
+      });
+      for (const row of seats.items) {
+        const seatUser = String((row as { user?: unknown }).user ?? "");
+        if (seatUser) this.expectedPlayers.add(seatUser);
+      }
+    } catch {
+      // fall back to self-only readiness
+    }
+    if (this.expectedPlayers.size === 0) this.expectedPlayers.add(userId);
+    this.expectedPlayers.add(userId);
+    try {
+      const states = await pb.collection("race_states").getList(1, 50, {
+        filter: `race = '${this.raceId}'`,
+      });
+      for (const raw of states.items) {
+        const parsed = raceStateSchema.safeParse(raw);
+        if (parsed.success) this.loadedPlayers.add(parsed.data.user);
+      }
+    } catch {
+      // subscription events still mark presences
+    }
+    this.hostReady = true;
+    this.checkAllLoaded();
+  }
+
+  private checkAllLoaded(): void {
+    if (!this.isHost || !this.hostReady || this.hostStarting || this.raceStartAt !== 0) return;
+    for (const id of this.expectedPlayers) {
+      if (!this.loadedPlayers.has(id)) return;
+    }
+    if (this.hostTimer !== null) {
+      window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+    }
+    void this.hostStartRace();
+  }
+
+  /** Host: publishes startAt = now + countdown lead on the race record. */
+  private async hostStartRace(): Promise<void> {
+    if (!this.raceId || this.hostStarting || this.raceStartAt !== 0) return;
+    this.hostStarting = true;
+    const startAt = Date.now() + RACE_START_LEAD_MS;
+    try {
+      const updated = await pb.collection("races").update(this.raceId, { startAt });
+      const raw = (updated as { startAt?: unknown }).startAt;
+      this.applySharedStart(typeof raw === "number" && raw > 0 ? raw : startAt);
+    } catch {
+      this.applySharedStart(startAt);
+    }
   }
 
   /**
@@ -521,6 +712,7 @@ export class RaceScene extends Phaser.Scene {
         if (state.data.user === this.myUserId) return; // own echo
         if (state.data.race !== this.raceId) return; // other race
         const userId = state.data.user;
+        this.notePresence(userId);
         let remote = this.remotes.get(userId);
         if (!remote) {
           remote = createRemoteTruck();
@@ -546,6 +738,7 @@ export class RaceScene extends Phaser.Scene {
         }
       });
       this.unsubStates = un;
+      await this.syncStatesFromServer();
     } catch {
       // Offline or no permission: race continues solo.
     }
@@ -565,6 +758,9 @@ export class RaceScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (!this.truck) return;
     if (this.finished) return;
+    // Waiting for the shared start instant (load handshake): keep the logo
+    // cover on screen until the host announces startAt.
+    if (this.raceStartAt === 0) return;
 
     // Pre-race countdown: 3, 2, 1, GO. Nobody moves, the clock stays at 0,
     // but the HUD keeps updating so the overlay can render the countdown.
@@ -1346,6 +1542,36 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
+  /** Pulls this race's race_states from PB into the remote views. */
+  private async syncStatesFromServer(): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    const list = await pb.collection("race_states").getList(1, 50, {
+      filter: `race = '${this.raceId}'`,
+    });
+    for (const raw of list.items) {
+      const parsed = raceStateSchema.safeParse(raw);
+      if (!parsed.success) continue;
+      const state = parsed.data;
+      if (state.user === this.myUserId) continue;
+      let remote = this.remotes.get(state.user);
+      if (!remote) {
+        remote = createRemoteTruck();
+        this.remotes.set(state.user, remote);
+        const mesh = buildVehicle(
+          this.world,
+          state.x,
+          state.z,
+          state.heading,
+          state.vehicleId,
+          0x3a6ea5,
+        );
+        this.remoteMeshes.set(state.user, mesh);
+        void this.fetchName(state.user);
+      }
+      remote.push(sampleFromState(state));
+    }
+  }
+
   /**
    * Pulls every race_state of this race from PB and re-ranks the final
    * podium from that authoritative snapshot (closes subscription races).
@@ -1353,31 +1579,7 @@ export class RaceScene extends Phaser.Scene {
   private async refreshFinalStandings(): Promise<void> {
     if (!this.raceId || !this.myUserId) return;
     try {
-      const list = await pb.collection("race_states").getList(1, 50, {
-        filter: `race = '${this.raceId}'`,
-      });
-      for (const raw of list.items) {
-        const parsed = raceStateSchema.safeParse(raw);
-        if (!parsed.success) continue;
-        const state = parsed.data;
-        if (state.user === this.myUserId) continue;
-        let remote = this.remotes.get(state.user);
-        if (!remote) {
-          remote = createRemoteTruck();
-          this.remotes.set(state.user, remote);
-          const mesh = buildVehicle(
-            this.world,
-            state.x,
-            state.z,
-            state.heading,
-            state.vehicleId,
-            0x3a6ea5,
-          );
-          this.remoteMeshes.set(state.user, mesh);
-          void this.fetchName(state.user);
-        }
-        remote.push(sampleFromState(state));
-      }
+      await this.syncStatesFromServer();
       this.applyFinalRanking();
     } catch {
       // best effort: subscription events still keep the podium updated
