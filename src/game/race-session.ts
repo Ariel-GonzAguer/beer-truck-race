@@ -28,6 +28,13 @@ export const RACE_START_LEAD_MS = 3500;
  */
 export const RACE_READY_TIMEOUT_MS = 10000;
 
+/**
+ * A race page that loads this long after the shared start instant is treated
+ * as a late join: the player watches live standings instead of entering the
+ * grid mid-race.
+ */
+export const SPECTATOR_JOIN_GRACE_MS = 2000;
+
 let session: RaceSession = {};
 
 /**
