@@ -20,12 +20,14 @@ export function RaceCanvas({
   raceId,
   botSeed,
   botCount,
+  startAt,
   myUserId,
 }: {
   trackId?: string;
   raceId?: string;
   botSeed?: number;
   botCount?: number;
+  startAt?: number;
   myUserId?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function RaceCanvas({
     document.body.style.overflow = "hidden";
 
     useRaceStore.getState().reset();
-    setRaceSession({ trackId, raceId, botSeed, botCount, myUserId });
+    setRaceSession({ trackId, raceId, botSeed, botCount, myUserId, startAt });
 
     import("../game/race-scene")
       .then(({ createRaceGame }) => {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { TRACK_NAMES, getTrack } from "../game/track";
+import { RACE_START_DELAY_MS } from "../game/race-session";
 import { pb, recordEventSchema, roomPlayerSchema, roomSchema, type Room } from "../lib/pb";
 import { useAuthStore } from "../stores/use-auth-store";
 import { useLobbyStore } from "../stores/use-lobby-store";
@@ -231,6 +232,9 @@ export default function RoomPage({ roomId }: { roomId: string }) {
       status: "pending",
       botSeed,
       botCount,
+      // Shared start instant: every client counts down to the same moment,
+      // so race clocks and finish times are comparable across clients.
+      startAt: Date.now() + RACE_START_DELAY_MS,
     });
     window.location.assign(`/race/${race.id}`);
   };

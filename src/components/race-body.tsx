@@ -20,6 +20,7 @@ export default function RaceBody({ raceId }: { raceId: string }) {
     trackId: string;
     botSeed: number;
     botCount: number;
+    startAt?: number;
   } | null>(null);
   const [myUserId, setMyUserId] = useState<string | null>(null);
 
@@ -47,6 +48,7 @@ export default function RaceBody({ raceId }: { raceId: string }) {
       let parsedTrack: string = DEFAULT_TRACK;
       let parsedSeed = 1;
       let parsedCount = 0;
+      let parsedStartAt: number | undefined;
       try {
         const race = await pb.collection("races").getOne(raceId);
         const parsed = raceSchema.safeParse(race);
@@ -55,12 +57,18 @@ export default function RaceBody({ raceId }: { raceId: string }) {
           parsedTrack = getTrack(parsed.data.trackId).id;
           parsedSeed = parsed.data.botSeed ?? 1;
           parsedCount = parsed.data.botCount ?? 0;
+          parsedStartAt = parsed.data.startAt;
         }
       } catch {
         // Offline/direct access: fall back to the defaults.
       }
       if (!cancelled) {
-        setMeta({ trackId: parsedTrack, botSeed: parsedSeed, botCount: parsedCount });
+        setMeta({
+          trackId: parsedTrack,
+          botSeed: parsedSeed,
+          botCount: parsedCount,
+          startAt: parsedStartAt,
+        });
         setMyUserId(pb.authStore.record?.id ?? null);
       }
     };
@@ -81,6 +89,7 @@ export default function RaceBody({ raceId }: { raceId: string }) {
         raceId={isLocal ? undefined : raceId}
         botSeed={meta.botSeed}
         botCount={meta.botCount}
+        startAt={meta.startAt}
         myUserId={myUserId ?? undefined}
       />
     </div>
@@ -94,6 +103,7 @@ export function seedRaceSession(args: {
   botSeed?: number;
   botCount?: number;
   myUserId?: string;
+  startAt?: number;
 }): void {
   setRaceSession(args);
 }
