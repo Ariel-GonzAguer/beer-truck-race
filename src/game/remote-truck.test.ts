@@ -38,6 +38,20 @@ describe("sampleFromState", () => {
 });
 
 describe("createRemoteTruck", () => {
+  it("does not lose the terminal fields behind older racing samples", () => {
+    const remote = createRemoteTruck();
+    remote.push(sampleFromState(state({ x: 0, finished: false })));
+    remote.push(sampleFromState(state({ x: 0.1, finished: false })));
+    remote.push(
+      sampleFromState(state({ x: 1, finished: true, finishTimeMs: 214006, position: 2 })),
+    );
+
+    const view = remote.sample();
+    expect(view?.x).toBeLessThan(1);
+    expect(view?.finished).toBe(true);
+    expect(view?.finishTimeMs).toBe(214006);
+  });
+
   it("keeps the latest finishTimeMs when interpolating a finished racer", () => {
     const remote = createRemoteTruck();
     remote.push(sampleFromState(state({ x: 0, finished: false })));

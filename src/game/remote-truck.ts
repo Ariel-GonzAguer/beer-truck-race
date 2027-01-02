@@ -101,6 +101,12 @@ export function createRemoteTruck() {
       }
     }
     last = view;
+    // Position is intentionally interpolated in the past, but terminal race
+    // metadata must not be delayed: a finisher stops publishing, so an older
+    // racing sample could otherwise leave the final podium stuck on "Racing".
+    const latest = samples[samples.length - 1]!;
+    view.finished = latest.finished;
+    view.finishTimeMs = latest.finishTimeMs;
     return view;
   };
 

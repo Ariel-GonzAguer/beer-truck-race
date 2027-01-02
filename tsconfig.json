@@ -13,8 +13,8 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
-  "include": ["src", "waku.config.ts"],
+  "include": ["src", "e2e", "waku.config.ts", "playwright.config.ts"],
   "exclude": ["node_modules", "dist"]
 }
