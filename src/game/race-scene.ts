@@ -185,6 +185,12 @@ export class RaceScene extends Phaser.Scene {
     if (!this.textures.exists("tex-oak")) this.load.image("tex-oak", "/sprites/barrel-oak.jpg");
     if (!this.textures.exists("tex-crate")) this.load.image("tex-crate", "/sprites/crate-wood.jpg");
     if (!this.textures.exists("tex-cab")) this.load.image("tex-cab", "/sprites/truck-cab.jpg");
+    // Phase 12 vehicle livery textures.
+    if (!this.textures.exists("tex-truck-box"))
+      this.load.image("tex-truck-box", "/sprites/tex-truck-box.jpg");
+    if (!this.textures.exists("tex-gt-gold"))
+      this.load.image("tex-gt-gold", "/sprites/tex-gt-gold.jpg");
+    if (!this.textures.exists("tex-keg")) this.load.image("tex-keg", "/sprites/tex-keg.jpg");
     if (!this.textures.exists("tex-asphalt"))
       this.load.image("tex-asphalt", "/sprites/road-asphalt.jpg");
     if (!this.textures.exists("tex-finish-light"))

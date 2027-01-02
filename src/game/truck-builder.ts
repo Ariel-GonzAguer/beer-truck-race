@@ -125,9 +125,8 @@ function buildClassicTruck(world: Phaser.GameObjects.World3D, cabColor: number) 
     // Mirrors.
     world.addBox(-0.95, 1.48, -1.45, 0.1, 0.18, 0.22).setTint(0x2a2a30),
     world.addBox(0.95, 1.48, -1.45, 0.1, 0.18, 0.22).setTint(0x2a2a30),
-    // Cargo box: cream upper + brown lower band (HOP RUNNER look).
-    world.addBox(0, 1.35, 0.95, 1.75, 1.45, 1.65).setTexture("tex-cab").setTint(0xf0e0c0),
-    world.addBox(0, 0.78, 0.95, 1.78, 0.55, 1.7).setTint(0xa06828),
+    // Cargo box: HOP RUNNER EXPRESS livery panel (cream + brown band built in).
+    world.addBox(0, 1.35, 0.95, 1.75, 1.45, 1.65).setTexture("tex-truck-box"),
     // Roof rack: three small kegs strapped on top of the cab.
     world.addBox(0, 2.0, -1.05, 1.5, 0.08, 0.9).setTint(0x5a5a66),
     world.addCylinder(-0.5, 2.3, -1.05, 0.2, 0.52, undefined, undefined, 12).setTint(0xcfa05a),
@@ -155,10 +154,10 @@ function buildClassicTruck(world: Phaser.GameObjects.World3D, cabColor: number) 
 function buildBeerCar(world: Phaser.GameObjects.World3D) {
   const container = world.addContainer(0, 0, 0);
   container.add([
-    // Low wedge body: golden livery.
-    world.addBox(0, 0.55, 0, 1.9, 0.5, 3.8).setTexture("tex-cab").setTint(0xd8a839),
+    // Low wedge body: golden HOP RACING livery.
+    world.addBox(0, 0.55, 0, 1.9, 0.5, 3.8).setTexture("tex-gt-gold"),
     // Nose: slightly lower wedge tip.
-    world.addBox(0, 0.42, -1.95, 1.8, 0.28, 0.5).setTint(0xc08f2c),
+    world.addBox(0, 0.42, -1.95, 1.8, 0.28, 0.5).setTexture("tex-gt-gold"),
     // Cabin: dark greenhouse with golden roof.
     world.addBox(0, 1.05, 0.15, 1.5, 0.55, 1.6).setTint(0x1c2e3a),
     world.addBox(0, 1.36, 0.2, 1.55, 0.09, 1.5).setTint(0xd8a839),
@@ -193,11 +192,10 @@ function buildBarrelKart(world: Phaser.GameObjects.World3D) {
   container.add([
     // Low hot-rod frame.
     world.addBox(0, 0.35, 0, 1.2, 0.24, 2.8).setTint(0x5a5a66),
-    // THE keg: big brushed-metal cylinder as the cockpit.
+    // THE keg: brushed metal with bands (texture wraps around the cylinder).
     world
-      .addCylinder(0, 1.0, 0.3, 0.72, 2.1, undefined, undefined, 16)
-      .setRotation(Math.PI / 2, 0, 0)
-      .setTint(0xb8bec8),
+      .addCylinder(0, 1.0, 0.3, 0.72, 2.1, "tex-keg", undefined, 16)
+      .setRotation(Math.PI / 2, 0, 0),
     // Keg hoops (darker bands).
     world
       .addCylinder(0, 1.0, -0.35, 0.75, 0.1, undefined, undefined, 16)

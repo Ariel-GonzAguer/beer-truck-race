@@ -56,6 +56,12 @@ export function VehiclePreview({ vehicleId }: { vehicleId: VehicleId }) {
               this.load.image("tex-crate", "/sprites/crate-wood.jpg");
             if (!this.textures.exists("tex-asphalt"))
               this.load.image("tex-asphalt", "/sprites/road-asphalt.jpg");
+            if (!this.textures.exists("tex-keg"))
+              this.load.image("tex-keg", "/sprites/tex-keg.jpg");
+            if (!this.textures.exists("tex-truck-box"))
+              this.load.image("tex-truck-box", "/sprites/tex-truck-box.jpg");
+            if (!this.textures.exists("tex-gt-gold"))
+              this.load.image("tex-gt-gold", "/sprites/tex-gt-gold.jpg");
           }
 
           create(): void {
