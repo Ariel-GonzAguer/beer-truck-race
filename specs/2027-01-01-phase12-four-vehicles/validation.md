@@ -22,7 +22,7 @@
 
 ### VAL-004 (REQ-003) — Persistencia del vehículo
 
-- [ ] Selector en `/profile` persiste `users.vehicleId` en PB (BLOQUEADO por SSH roto; el código degrada a truck hasta la migración)
+- [x] Selector en `/profile` persiste `users.vehicleId` en PB: elegido delivery-moto, reload completo del navegador y el select + el auth record siguen en delivery-moto (doble confirmación)
 
 ## Results
 
@@ -31,8 +31,8 @@
 | VAL-001 | PASS      | Batería completa exit 0 (typecheck/lint/format/test 135/build)                                             |
 | VAL-002 | PASS      | `vehicles.test.ts` + `truck-physics.test.ts` (todos los casos verdes)                                      |
 | VAL-003 | PARTIAL   | Local PASS (`.impeccable/qa-phase12-vehicles.png` + botVehicles en el scene); remoto pendiente post-deploy |
-| VAL-004 | PARTIAL   | Código + zod listos; persistencia PB bloqueada por SSH roto                                                |
+| VAL-004 | PASS      | QA del DOM: delivery-moto elegido + reload → select y `pb.authStore.record.vehicleId` persistidos          |
 
 ## Definition of done
 
-<!-- VAL-003(b)/VAL-004 se cierran cuando SSH a la VPS se restaure (migración vehicleId) y tras el deploy. -->
+<!-- VAL-003(b) se cierra post-deploy verificando un remoto con vehicleId distinto. -->

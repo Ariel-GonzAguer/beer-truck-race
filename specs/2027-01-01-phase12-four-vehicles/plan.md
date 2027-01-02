@@ -14,7 +14,7 @@
 
 ## TASK-003 (REQ-003) — Persistencia y sincronización
 
-- [ ] 3.1. PB: campos text `vehicleId` en `users` y `race_states` (migración versionada + PATCH caliente). BLOQUEADO: SSH a la VPS roto (post-auth denied); reprocesar cuando se restaure.
+- [x] 3.1. PB: campos text `vehicleId` en `users` y `race_states` (migraciones `1798848067_updated_users.js` y `1798848057_updated_race_states.js`, PATCH caliente, history-sync, backup previo, health 200). Migraciones versionadas en `pb_migrations/` del repo.
 - [x] 3.2. zod: `userSchema.vehicleId` y `raceStateSchema.vehicleId` con catch al default (degrada a truck mientras el campo no exista).
 - [x] 3.3. Selector de vehículo en `/profile` (persist en users + rollback en error) y escena lee el ride del authStore.
 - [x] 3.4. `race_states` publica `vehicleId`; remotos construyen su mesh con el vehicleId recibido (fallback truck).
