@@ -57,7 +57,7 @@ export function fadeTruck(truck: TruckMesh, alpha: number): void {
   }
 }
 
-/** Adds 4 rolling wheels at the given spots (radius kept constant per ride). */
+/** Adds rolling wheels at the given spots (radius per ride, physics untouched). */
 function addWheels(
   world: Phaser.GameObjects.World3D,
   container: Phaser.GameObjects.Mesh3D,
@@ -74,6 +74,7 @@ function addWheels(
         .setRotation(0, 0, Math.PI / 2)
         .setTint(0x1a1a1a),
     );
+    // Hubcap.
     wheel.add(
       world
         .addCylinder(0, -radius * 0.42, 0, radius * 0.34, width + 0.01, undefined, undefined, 10)
@@ -103,19 +104,37 @@ function addLights(
   ]);
 }
 
-/** The classic beer delivery truck (chassis, painted cab, oak barrel). */
+/**
+ * The classic beer delivery truck (Camión repartidor): two-tone cream/amber
+ * cab with an amber hood, cream cargo box over a brown band, and a roof rack
+ * with three strapped kegs.
+ */
 function buildClassicTruck(world: Phaser.GameObjects.World3D, cabColor: number) {
   const container = world.addContainer(0, 0, 0);
   container.add([
+    // Chassis: dark painted steel.
     world.addBox(0, 0.5, 0, 1.8, 0.4, 3.6).setTint(0x5a5a66),
-    world.addBox(0, 1.15, -1.1, 1.7, 1.2, 1.4).setTexture("tex-cab").setTint(cabColor),
-    world.addBox(0, 1.78, -1.1, 1.75, 0.08, 1.45).setTint(0x2a2a30),
-    world.addBox(0, 1.4, -1.82, 1.5, 0.55, 0.06).setTint(0x1c2e3a),
-    world.addBox(0, 1.5, -1.83, 1.2, 0.18, 0.04).setTint(0x9ad0e8),
-    world.addBox(-0.95, 1.45, -1.5, 0.1, 0.18, 0.22).setTint(0x2a2a30),
-    world.addBox(0.95, 1.45, -1.5, 0.1, 0.18, 0.22).setTint(0x2a2a30),
-    world.addCylinder(0, 1.05, 0.9, 0.55, 1.2, "tex-oak", undefined, 14).setTint(0xcfa05a),
-    world.addCylinder(0, 1.68, 0.9, 0.45, 0.06, undefined, undefined, 14).setTint(0x8a9bb0),
+    // Hood: amber-brown nose in front of the cab.
+    world.addBox(0, 0.85, -1.75, 1.7, 0.75, 0.85).setTexture("tex-cab").setTint(0xb0701e),
+    // Cab: two-tone cream/amber painted metal.
+    world.addBox(0, 1.2, -1.05, 1.7, 1.15, 1.35).setTexture("tex-cab").setTint(cabColor),
+    world.addBox(0, 1.8, -1.05, 1.75, 0.08, 1.4).setTint(0x2a2a30),
+    // Windshield + reflection band.
+    world.addBox(0, 1.42, -1.76, 1.5, 0.5, 0.06).setTint(0x1c2e3a),
+    world.addBox(0, 1.52, -1.77, 1.2, 0.16, 0.04).setTint(0x9ad0e8),
+    // Mirrors.
+    world.addBox(-0.95, 1.48, -1.45, 0.1, 0.18, 0.22).setTint(0x2a2a30),
+    world.addBox(0.95, 1.48, -1.45, 0.1, 0.18, 0.22).setTint(0x2a2a30),
+    // Cargo box: cream upper + brown lower band (HOP RUNNER look).
+    world.addBox(0, 1.35, 0.95, 1.75, 1.45, 1.65).setTexture("tex-cab").setTint(0xf0e0c0),
+    world.addBox(0, 0.78, 0.95, 1.78, 0.55, 1.7).setTint(0xa06828),
+    // Roof rack: three small kegs strapped on top of the cab.
+    world.addBox(0, 2.0, -1.05, 1.5, 0.08, 0.9).setTint(0x5a5a66),
+    world.addCylinder(-0.5, 2.3, -1.05, 0.2, 0.52, undefined, undefined, 12).setTint(0xcfa05a),
+    world.addCylinder(0, 2.3, -1.05, 0.2, 0.52, undefined, undefined, 12).setTint(0xcfa05a),
+    world.addCylinder(0.5, 2.3, -1.05, 0.2, 0.52, undefined, undefined, 12).setTint(0xcfa05a),
+    // Exhaust stack poking past the cargo box.
+    world.addCylinder(0.75, 1.1, 1.7, 0.07, 1.3, undefined, undefined, 10).setTint(0x8a9bb0),
     world.addBox(0, 0.35, -1.85, 1.7, 0.22, 0.12).setTint(0x8a9bb0),
     world.addBox(0, 0.35, 1.85, 1.7, 0.22, 0.12).setTint(0x8a9bb0),
   ]);
@@ -129,81 +148,107 @@ function buildClassicTruck(world: Phaser.GameObjects.World3D, cabColor: number) 
   return { container, wheels };
 }
 
-/** Beer car: low pickup with a copper brewing tank on the flatbed. */
+/**
+ * Beer car (Carro con temática cervecera): golden GT with dark greenhouse,
+ * side skirts, front splitter and a beer barrel mounted on the rear wing.
+ */
 function buildBeerCar(world: Phaser.GameObjects.World3D) {
   const container = world.addContainer(0, 0, 0);
   container.add([
-    world.addBox(0, 0.45, 0, 1.7, 0.35, 3.4).setTint(0x5a5a66),
-    // Cab: lower and further forward than the truck's.
-    world.addBox(0, 1.0, -1.15, 1.6, 1.0, 1.2).setTexture("tex-cab").setTint(0xc0c8d4),
-    world.addBox(0, 1.53, -1.15, 1.65, 0.07, 1.25).setTint(0x2a2a30),
-    world.addBox(0, 1.15, -1.78, 1.4, 0.45, 0.06).setTint(0x1c2e3a),
-    // Flatbed walls.
-    world.addBox(-0.8, 0.75, 0.7, 0.1, 0.5, 1.9).setTint(0x6a5a3a),
-    world.addBox(0.8, 0.75, 0.7, 0.1, 0.5, 1.9).setTint(0x6a5a3a),
-    world.addBox(0, 0.75, 1.62, 1.7, 0.5, 0.1).setTint(0x6a5a3a),
-    // Copper brewing tank lying along the flatbed.
-    world
-      .addCylinder(0, 1.0, 0.7, 0.42, 1.9, undefined, undefined, 14)
-      .setRotation(Math.PI / 2, 0, 0)
-      .setTint(0xc07a45),
-    // Tank caps.
-    world.addCylinder(0, 1.0, -0.28, 0.46, 0.08, undefined, undefined, 14).setTint(0x8a5a35),
-    world.addCylinder(0, 1.0, 1.68, 0.46, 0.08, undefined, undefined, 14).setTint(0x8a5a35),
-    world.addBox(0, 0.32, -1.75, 1.6, 0.2, 0.12).setTint(0x8a9bb0),
-    world.addBox(0, 0.32, 1.72, 1.6, 0.2, 0.12).setTint(0x8a9bb0),
+    // Low wedge body: golden livery.
+    world.addBox(0, 0.55, 0, 1.9, 0.5, 3.8).setTexture("tex-cab").setTint(0xd8a839),
+    // Nose: slightly lower wedge tip.
+    world.addBox(0, 0.42, -1.95, 1.8, 0.28, 0.5).setTint(0xc08f2c),
+    // Cabin: dark greenhouse with golden roof.
+    world.addBox(0, 1.05, 0.15, 1.5, 0.55, 1.6).setTint(0x1c2e3a),
+    world.addBox(0, 1.36, 0.2, 1.55, 0.09, 1.5).setTint(0xd8a839),
+    // Side skirts.
+    world.addBox(-0.92, 0.32, 0, 0.1, 0.25, 3.2).setTint(0x8f6c1e),
+    world.addBox(0.92, 0.32, 0, 0.1, 0.25, 3.2).setTint(0x8f6c1e),
+    // Front splitter.
+    world.addBox(0, 0.3, -1.95, 1.9, 0.14, 0.55).setTint(0x1c1c24),
+    // Rear wing: supports + golden plane + beer barrel mounted on it.
+    world.addBox(-0.7, 1.1, 1.75, 0.12, 0.5, 0.14).setTint(0x1c1c24),
+    world.addBox(0.7, 1.1, 1.75, 0.12, 0.5, 0.14).setTint(0x1c1c24),
+    world.addBox(0, 1.4, 1.8, 1.9, 0.1, 0.55).setTint(0xd8a839),
+    world.addCylinder(0, 1.78, 1.8, 0.3, 0.6, "tex-oak", undefined, 14).setTint(0xcfa05a),
   ]);
-  addLights(world, container, -1.79, 1.76, 0.55, 0.7);
+  addLights(world, container, -1.98, 1.98, 0.62, 0.55);
   const wheels = addWheels(world, container, [
-    [-0.88, -1.15],
-    [0.88, -1.15],
-    [-0.88, 1.15],
-    [0.88, 1.15],
+    [-0.92, -1.25],
+    [0.92, -1.25],
+    [-0.92, 1.25],
+    [0.92, 1.25],
   ]);
   return { container, wheels };
 }
 
-/** Barrel kart: an oak barrel riding on a low kart frame. */
+/**
+ * Keg rod (Carro Keg): a huge brushed-metal keg as the cockpit on a hot-rod
+ * frame, with exposed engine, radiator grille, gold front wing and side
+ * exhaust pipes.
+ */
 function buildBarrelKart(world: Phaser.GameObjects.World3D) {
   const container = world.addContainer(0, 0, 0);
   container.add([
-    // Low frame.
-    world.addBox(0, 0.32, 0, 1.1, 0.22, 2.6).setTint(0x5a5a66),
-    // The barrel IS the cockpit: oak staves lying along z.
+    // Low hot-rod frame.
+    world.addBox(0, 0.35, 0, 1.2, 0.24, 2.8).setTint(0x5a5a66),
+    // THE keg: big brushed-metal cylinder as the cockpit.
     world
-      .addCylinder(0, 0.85, 0.15, 0.6, 1.9, "tex-oak", undefined, 14)
+      .addCylinder(0, 1.0, 0.3, 0.72, 2.1, undefined, undefined, 16)
       .setRotation(Math.PI / 2, 0, 0)
-      .setTint(0xcfa05a),
-    // Openings cut illusion: dark front/rear caps with amber rim.
-    world.addCylinder(0, 0.85, -0.83, 0.5, 0.06, undefined, undefined, 14).setTint(0x2a2118),
-    world.addCylinder(0, 0.85, 1.13, 0.5, 0.06, undefined, undefined, 14).setTint(0x2a2118),
-    // Steering column + wheel.
-    world.addBox(0, 0.85, -1.15, 0.12, 0.55, 0.12).setTint(0x2a2a30),
+      .setTint(0xb8bec8),
+    // Keg hoops (darker bands).
     world
-      .addCylinder(0, 1.08, -1.2, 0.24, 0.06, undefined, undefined, 12)
-      .setRotation(Math.PI / 2.6, 0, 0)
-      .setTint(0x1a1a1a),
-    // Bumpers.
-    world.addBox(0, 0.3, -1.38, 1.0, 0.16, 0.1).setTint(0x8a9bb0),
-    world.addBox(0, 0.3, 1.38, 1.0, 0.16, 0.1).setTint(0x8a9bb0),
+      .addCylinder(0, 1.0, -0.35, 0.75, 0.1, undefined, undefined, 16)
+      .setRotation(Math.PI / 2, 0, 0)
+      .setTint(0x7d838e),
+    world
+      .addCylinder(0, 1.0, 0.95, 0.75, 0.1, undefined, undefined, 16)
+      .setRotation(Math.PI / 2, 0, 0)
+      .setTint(0x7d838e),
+    // Open cockpit rim facing forward.
+    world.addCylinder(0, 1.0, -0.78, 0.6, 0.07, undefined, undefined, 16).setTint(0x2a2118),
+    // Exposed engine block behind the front axle.
+    world.addBox(0, 0.72, -0.95, 0.7, 0.45, 0.55).setTint(0x3a3a44),
+    world.addBox(-0.18, 1.02, -0.95, 0.14, 0.22, 0.3).setTint(0xd04545),
+    world.addBox(0.18, 1.02, -0.95, 0.14, 0.22, 0.3).setTint(0xd04545),
+    // Vertical radiator grille at the nose.
+    world.addBox(0, 0.72, -1.42, 1.15, 0.85, 0.16).setTint(0x8a9bb0),
+    // Gold front wing + supports.
+    world.addBox(0, 0.32, -1.8, 1.7, 0.1, 0.5).setTint(0xd8a839),
+    world.addBox(-0.65, 0.2, -1.78, 0.1, 0.22, 0.3).setTint(0xd8a839),
+    world.addBox(0.65, 0.2, -1.78, 0.1, 0.22, 0.3).setTint(0xd8a839),
+    // Side exhaust pipes.
+    world
+      .addCylinder(-0.62, 0.55, 0.5, 0.08, 1.1, undefined, undefined, 10)
+      .setRotation(Math.PI / 2, 0, 0)
+      .setTint(0xc07a45),
+    world
+      .addCylinder(0.62, 0.55, 0.5, 0.08, 1.1, undefined, undefined, 10)
+      .setRotation(Math.PI / 2, 0, 0)
+      .setTint(0xc07a45),
   ]);
-  addLights(world, container, -1.41, 1.41, 0.38, 0.45);
+  addLights(world, container, -1.48, 1.45, 0.4, 0.5);
   const wheels = addWheels(
     world,
     container,
     [
-      [-0.72, -0.95],
-      [0.72, -0.95],
-      [-0.72, 1.0],
-      [0.72, 1.0],
+      [-0.78, -1.05],
+      [0.78, -1.05],
+      [-0.78, 1.1],
+      [0.78, 1.1],
     ],
-    0.3,
-    0.24,
+    0.38,
+    0.32,
   );
   return { container, wheels };
 }
 
-/** Delivery van: boxy and heavy, crate-textured cargo box. */
+/**
+ * Delivery van: boxy and heavy, crate-textured cargo box (kept from the first
+ * pass; not part of the reference image but part of the fleet).
+ */
 function buildDeliveryVan(world: Phaser.GameObjects.World3D) {
   const container = world.addContainer(0, 0, 0);
   container.add([
@@ -228,35 +273,45 @@ function buildDeliveryVan(world: Phaser.GameObjects.World3D) {
   return { container, wheels };
 }
 
-/** Delivery moto: narrow bike with a crate box on the back. */
+/**
+ * Delivery moto (Moto con cajón): sport bike with an amber fairing and a
+ * wooden crate of bottles strapped on the back.
+ */
 function buildDeliveryMoto(world: Phaser.GameObjects.World3D) {
   const container = world.addContainer(0, 0, 0);
   container.add([
-    // Frame: slim spine.
-    world.addBox(0, 0.55, -0.2, 0.34, 0.22, 2.1).setTint(0xb0483a),
-    // Seat.
-    world.addBox(0, 0.78, 0.35, 0.4, 0.12, 0.8).setTint(0x2a2a30),
+    // Sport fairing: amber body with a tapered nose.
+    world.addBox(0, 0.62, -0.25, 0.42, 0.34, 1.7).setTexture("tex-cab").setTint(0xd89a3a),
+    world.addBox(0, 0.78, -0.78, 0.34, 0.3, 0.55).setTexture("tex-cab").setTint(0xd89a3a),
+    // Windscreen.
+    world.addBox(0, 1.02, -0.95, 0.26, 0.22, 0.06).setTint(0x1c2e3a),
+    // Seat + tail.
+    world.addBox(0, 0.8, 0.42, 0.36, 0.12, 0.75).setTint(0x2a2a30),
+    world.addBox(0, 0.86, 0.95, 0.32, 0.2, 0.5).setTint(0xd89a3a),
     // Handlebar.
-    world.addBox(0, 0.95, -0.85, 0.72, 0.07, 0.07).setTint(0x2a2a30),
-    world.addBox(0, 0.85, -0.88, 0.1, 0.3, 0.1).setTint(0x2a2a30),
-    // Front fork.
-    world.addBox(0, 0.55, -0.95, 0.1, 0.5, 0.1).setTint(0x5a5a66),
-    // Delivery crate on the back.
-    world.addBox(0, 1.05, 0.95, 0.72, 0.6, 0.72).setTexture("tex-crate").setTint(0xd8c8a8),
-    // Fender over the rear wheel.
-    world.addBox(0, 0.62, 1.05, 0.4, 0.08, 0.7).setTint(0xb0483a),
+    world.addBox(0, 1.0, -0.82, 0.7, 0.06, 0.06).setTint(0x2a2a30),
+    world.addBox(0, 0.88, -0.86, 0.08, 0.3, 0.08).setTint(0x2a2a30),
+    // Crate of bottles on the back.
+    world.addBox(0, 1.18, 0.98, 0.66, 0.5, 0.66).setTexture("tex-crate").setTint(0xd8c8a8),
+    world.addCylinder(-0.16, 1.55, 0.92, 0.06, 0.22, undefined, undefined, 8).setTint(0xc8a030),
+    world.addCylinder(0, 1.55, 0.98, 0.06, 0.22, undefined, undefined, 8).setTint(0xc8a030),
+    world.addCylinder(0.16, 1.55, 1.04, 0.06, 0.22, undefined, undefined, 8).setTint(0xc8a030),
+    // Exhaust on the right side.
+    world
+      .addCylinder(0.2, 0.5, 0.62, 0.08, 0.95, undefined, undefined, 10)
+      .setRotation(Math.PI / 2, 0, 0)
+      .setTint(0xb8bec8),
   ]);
-  addLights(world, container, -1.22, 1.28, 0.16, 0.7);
-  // Two centered wheels (front + rear), slightly slimmer.
+  addLights(world, container, -1.18, 1.24, 0.14, 0.68);
   const wheels = addWheels(
     world,
     container,
     [
-      [0, -1.05],
-      [0, 1.1],
+      [0, -1.02],
+      [0, 1.08],
     ],
     0.33,
-    0.2,
+    0.18,
   );
   return { container, wheels };
 }
