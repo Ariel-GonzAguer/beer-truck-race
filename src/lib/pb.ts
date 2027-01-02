@@ -76,6 +76,8 @@ export const raceSchema = z.object({
   status: z.enum(["pending", "running", "finished"]),
   botSeed: z.number().int().min(0).optional(),
   botCount: z.number().int().min(0).max(7).optional(),
+  /** Shared race start instant (epoch ms) written by the host on creation. */
+  startAt: z.number().min(0).optional(),
   created: z.string(),
   updated: z.string(),
 });
@@ -94,6 +96,12 @@ export const raceStateSchema = z.object({
   checkpointIndex: z.number().int().min(0).max(7),
   position: z.number().int().min(1).max(8),
   finished: z.boolean(),
+  /**
+   * Shared race clock (ms since the common start instant) at which the racer
+   * crossed the finish line. Only meaningful when `finished` is true; other
+   * clients use it instead of their own clock to rank finished racers.
+   */
+  finishTimeMs: z.number().min(0).optional(),
   /** Rider's vehicle (Phase 12); optional text with a safe fallback. */
   vehicleId: z.enum(VEHICLE_IDS).catch(DEFAULT_VEHICLE),
   updated: z.string(),

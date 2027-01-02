@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 
 import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
+import { serverNow } from "../lib/server-clock";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
 import { createBot, stepBot, type BotDriver } from "./bot-driver";
@@ -29,7 +30,7 @@ import {
   type ActiveEffect,
   type PowerUpId,
 } from "./powerups";
-import { takeRaceSession } from "./race-session";
+import { RACE_READY_TIMEOUT_MS, RACE_START_LEAD_MS, takeRaceSession } from "./race-session";
 import { buildBunting, buildCrateStack, buildLightTowers } from "./scenery";
 import {
   finishGate,
@@ -51,7 +52,13 @@ import {
 } from "./track";
 import { buildVehicle } from "./truck-builder";
 import { fadeTruck, tintTruck, type TruckMesh } from "./truck-builder";
-import { resolveTruckPair, stepTruck, type TruckInput, type TruckState } from "./truck-physics";
+import {
+  resolveTruckPair,
+  resolveTruckWithFixed,
+  stepTruck,
+  type TruckInput,
+  type TruckState,
+} from "./truck-physics";
 import { getTouchInput } from "./touch-input";
 import { setCountdown } from "./countdown";
 
@@ -59,6 +66,9 @@ import { setCountdown } from "./countdown";
 const PUBLISH_MS = 1000 / 12;
 /** Pre-race countdown: 3, 2, 1, GO before the clock starts. */
 const COUNTDOWN_MS = 3000;
+/** Fixed bot simulation step (ms) and catch-up cap per frame. */
+const BOT_STEP_MS = 1000 / 60;
+const MAX_BOT_STEPS_PER_FRAME = 600;
 /** Bot user ids are synthetic: bot_<slot>. */
 export function botUserId(slot: number): string {
   return `bot_${slot}`;
@@ -92,8 +102,14 @@ export class RaceScene extends Phaser.Scene {
   private truck!: TruckMesh;
   private state!: TruckState;
   private lapTracker!: LapState;
-  private lapStart = 0;
+  private lapStartAt = 0;
   private raceStart = 0;
+  /** Shared race start instant (epoch ms): the race clock every client agrees on. */
+  private raceStartAt = 0;
+  /** Shared start read from the race record (null = local/offline race). */
+  private sharedStartAt: number | null = null;
+  /** My finish instant on the shared race clock (ms). */
+  private myFinishTimeMs: number | null = null;
   private bestLapMs: number | null = null;
   private finished = false;
   private keys?: Record<
@@ -132,12 +148,15 @@ export class RaceScene extends Phaser.Scene {
     r: number;
     until: number;
   }> = [];
-  /** Bot stun windows from malta hits (expiry per bot index). */
-  private botStuns: number[] = [];
   /** Remote player stun windows from malta hits (expiry per user id). */
   private remoteStuns = new Map<string, number>();
   /** Remote humans already re-ranked into my final podium after my finish. */
   private finalRanked = new Set<string>();
+  /** Position last persisted to race_results (-1 = not persisted yet). */
+  private persistedPosition: number | null = null;
+  private resultRecordId: string | null = null;
+  /** Serialized position/stat reconciliation after my finish. */
+  private positionChain: Promise<void> = Promise.resolve();
   /** Local truck stun window (malta hit): input neutralized and forced stop. */
   private stunUntil = 0;
   private onUsePowerUp: (() => void) | null = null;
@@ -152,6 +171,10 @@ export class RaceScene extends Phaser.Scene {
   private bots: BotDriver[] = [];
   /** Active jump per bot (parallel to bots). */
   private botJumps: JumpTrack[] = [];
+  /** Jump height per bot (parallel to bots). */
+  private botJumpY: number[] = [];
+  /** Fixed-step simulation clock for bots (ms since race start). */
+  private botSimMs = 0;
   /** Jump state of the local truck (climbing ramp or airborne). */
   private jumpTrack: JumpTrack = createJumpTrack();
   private botMeshes: TruckMesh[] = [];
@@ -161,6 +184,16 @@ export class RaceScene extends Phaser.Scene {
   private remoteMeshes = new Map<string, TruckMesh>();
   private remoteNames = new Map<string, string>();
   private unsubStates: (() => void) | null = null;
+
+  // Pre-start load handshake (online races without startAt on the record yet).
+  private isHost = false;
+  private hostReady = false;
+  private hostStarting = false;
+  private expectedPlayers = new Set<string>();
+  private loadedPlayers = new Set<string>();
+  private hostTimer: number | null = null;
+  private startFallbackTimer: number | null = null;
+  private unsubRaces: (() => void) | null = null;
 
   constructor() {
     super("RaceScene");
@@ -173,6 +206,7 @@ export class RaceScene extends Phaser.Scene {
     this.botSeed = data.botSeed ?? 1;
     this.botCount = data.botCount ?? (data.raceId ? 0 : 7);
     this.myUserId = data.myUserId ?? pb.authStore.record?.id ?? null;
+    this.sharedStartAt = typeof data.startAt === "number" && data.startAt > 0 ? data.startAt : null;
   }
 
   preload(): void {
@@ -378,6 +412,7 @@ export class RaceScene extends Phaser.Scene {
       });
       this.bots.push(bot);
       this.botJumps.push(createJumpTrack());
+      this.botJumpY.push(0);
       const mesh = buildVehicle(this.world, spawn.x, spawn.z, spawn.heading, vehicleId, 0x9a3a3a);
       this.botMeshes.push(mesh);
       this.remoteNames.set(botUserId(slot), `Bot ${slot + 1}`);
@@ -426,16 +461,22 @@ export class RaceScene extends Phaser.Scene {
     window.addEventListener("btr-use-powerup", this.onUsePowerUp);
 
     this.lapTracker = createLapTracker(this.track);
-    this.raceStart = this.time.now + COUNTDOWN_MS;
-    this.lapStart = this.raceStart;
+    // Shared start instant: legacy/offline races already know it (or use a
+    // local 3 s countdown). Online races without startAt run the load
+    // handshake instead: raceStartAt stays 0 until the host announces it.
+    if (this.sharedStartAt !== null) {
+      this.applySharedStart(this.sharedStartAt);
+    } else if (!this.online) {
+      this.applySharedStart(serverNow() + COUNTDOWN_MS);
+    }
 
     if (import.meta.env.DEV) {
       (window as unknown as { __raceScene?: RaceScene }).__raceScene = this;
     }
 
-    // Subscribe to remote humans' states in online mode.
+    // Online mode: subscribe to remote states + run the start handshake.
     if (this.online && this.raceId) {
-      void this.subscribeStates();
+      void this.setupOnline();
     }
 
     // Keep the World3D render target matched to the full-window canvas.
@@ -444,6 +485,12 @@ export class RaceScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStates?.();
       this.unsubStates = null;
+      this.unsubRaces?.();
+      this.unsubRaces = null;
+      if (this.hostTimer !== null) window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+      if (this.startFallbackTimer !== null) window.clearTimeout(this.startFallbackTimer);
+      this.startFallbackTimer = null;
       this.scale.off(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
       if (this.onUsePowerUp) window.removeEventListener("btr-use-powerup", this.onUsePowerUp);
       if (import.meta.env.DEV) {
@@ -454,6 +501,186 @@ export class RaceScene extends Phaser.Scene {
 
   private get online(): boolean {
     return this.raceId !== null;
+  }
+
+  /** Shared race clock: ms elapsed since the common start instant. */
+  private raceElapsedMs(): number {
+    return Math.max(0, serverNow() - this.raceStartAt);
+  }
+
+  /** Locks in the shared race start instant (idempotent). */
+  private applySharedStart(startAt: number): void {
+    if (this.raceStartAt !== 0 || !Number.isFinite(startAt) || startAt <= 0) return;
+    const nowMs = serverNow();
+    this.raceStartAt = startAt;
+    const countdownLeftMs = Math.max(0, startAt - nowMs);
+    // Phaser-time origin for local timers (effects, stuns, puddles).
+    this.raceStart = this.time.now + countdownLeftMs;
+    this.lapStartAt = startAt;
+    if (this.hostTimer !== null) {
+      window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+    }
+    if (this.startFallbackTimer !== null) {
+      window.clearTimeout(this.startFallbackTimer);
+      this.startFallbackTimer = null;
+    }
+    this.unsubRaces?.();
+    this.unsubRaces = null;
+  }
+
+  /**
+   * Online boot: subscribe remote states, register presence, then wait for
+   * the shared start (or coordinate it if this client is the host).
+   */
+  private async setupOnline(): Promise<void> {
+    await this.subscribeStates();
+    if (!this.raceId) return;
+    if (this.raceStartAt !== 0) return; // legacy race with a shared start already set
+    try {
+      await this.registerPresence();
+    } catch {
+      // continue; state row is created on the first publish if missing
+    }
+    let roomId: string | null = null;
+    try {
+      const race = await pb.collection("races").getOne(this.raceId);
+      const rawRecord = race as { room?: unknown; startAt?: unknown };
+      roomId = typeof rawRecord.room === "string" ? rawRecord.room : null;
+      const announced = typeof rawRecord.startAt === "number" ? rawRecord.startAt : 0;
+      if (announced > 0) {
+        this.applySharedStart(announced);
+        return;
+      }
+      // Learn the shared start when the host announces it.
+      this.unsubRaces = await pb.collection("races").subscribe(this.raceId, (e) => {
+        const event = recordEventSchema.safeParse(e);
+        if (!event.success || event.data.action === "delete") return;
+        const startAt = event.data.record.startAt;
+        if (typeof startAt === "number" && startAt > 0) this.applySharedStart(startAt);
+      });
+    } catch {
+      // No channel to receive the start; the fallback timer still starts locally.
+    }
+    // Safety net: never stay stuck on the cover if the host cannot announce.
+    this.startFallbackTimer = window.setTimeout(() => {
+      this.startFallbackTimer = null;
+      if (this.raceStartAt === 0) this.applySharedStart(serverNow() + COUNTDOWN_MS);
+    }, RACE_READY_TIMEOUT_MS + 5000);
+    if (!roomId || !this.myUserId) return;
+    try {
+      const room = await pb.collection("rooms").getOne(roomId);
+      const owner = (room as { owner?: unknown }).owner;
+      if (owner !== this.myUserId) return;
+      this.isHost = true;
+      await this.coordinateStart(roomId);
+    } catch {
+      // host coordination failed; the timers above still start the race
+    }
+  }
+
+  /** Registers my presence for this race before the start (race_states row). */
+  private async registerPresence(): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    const payload = {
+      race: this.raceId,
+      user: this.myUserId,
+      x: Math.round(this.state.x * 100) / 100,
+      z: Math.round(this.state.z * 100) / 100,
+      heading: Math.round(this.state.heading * 1000) / 1000,
+      speed: 0,
+      lap: 1,
+      checkpointIndex: 0,
+      position: 1,
+      finished: false,
+      vehicleId: this.myVehicle.id,
+    };
+    try {
+      const created = await pb.collection("race_states").create(payload);
+      this.stateId = String(created.id);
+    } catch {
+      try {
+        const existing = await pb
+          .collection("race_states")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
+        this.stateId = String(existing.id);
+      } catch {
+        // best effort; publishState retries creating on the first tick
+      }
+    }
+  }
+
+  /** Tracks that a human's scene is loaded for this race (before the start). */
+  private notePresence(userId: string): void {
+    if (this.raceStartAt !== 0) return;
+    this.loadedPlayers.add(userId);
+    this.checkAllLoaded();
+  }
+
+  /** Host: waits for every room seat to load, then announces the shared start. */
+  private async coordinateStart(roomId: string): Promise<void> {
+    if (this.raceStartAt !== 0) return;
+    if (this.hostTimer === null) {
+      this.hostTimer = window.setTimeout(() => {
+        this.hostTimer = null;
+        void this.hostStartRace();
+      }, RACE_READY_TIMEOUT_MS);
+    }
+    const userId = this.myUserId;
+    if (!userId) return;
+    this.loadedPlayers.add(userId);
+    try {
+      const seats = await pb.collection("room_players").getList(1, 50, {
+        filter: `room = '${roomId}'`,
+      });
+      for (const row of seats.items) {
+        const seatUser = String((row as { user?: unknown }).user ?? "");
+        if (seatUser) this.expectedPlayers.add(seatUser);
+      }
+    } catch {
+      // fall back to self-only readiness
+    }
+    if (this.expectedPlayers.size === 0) this.expectedPlayers.add(userId);
+    this.expectedPlayers.add(userId);
+    try {
+      const states = await pb.collection("race_states").getList(1, 50, {
+        filter: `race = '${this.raceId}'`,
+      });
+      for (const raw of states.items) {
+        const parsed = raceStateSchema.safeParse(raw);
+        if (parsed.success) this.loadedPlayers.add(parsed.data.user);
+      }
+    } catch {
+      // subscription events still mark presences
+    }
+    this.hostReady = true;
+    this.checkAllLoaded();
+  }
+
+  private checkAllLoaded(): void {
+    if (!this.isHost || !this.hostReady || this.hostStarting || this.raceStartAt !== 0) return;
+    for (const id of this.expectedPlayers) {
+      if (!this.loadedPlayers.has(id)) return;
+    }
+    if (this.hostTimer !== null) {
+      window.clearTimeout(this.hostTimer);
+      this.hostTimer = null;
+    }
+    void this.hostStartRace();
+  }
+
+  /** Host: publishes startAt = now + countdown lead on the race record. */
+  private async hostStartRace(): Promise<void> {
+    if (!this.raceId || this.hostStarting || this.raceStartAt !== 0) return;
+    this.hostStarting = true;
+    const startAt = serverNow() + RACE_START_LEAD_MS;
+    try {
+      const updated = await pb.collection("races").update(this.raceId, { startAt });
+      const raw = (updated as { startAt?: unknown }).startAt;
+      this.applySharedStart(typeof raw === "number" && raw > 0 ? raw : startAt);
+    } catch {
+      this.applySharedStart(startAt);
+    }
   }
 
   /**
@@ -486,6 +713,7 @@ export class RaceScene extends Phaser.Scene {
         if (state.data.user === this.myUserId) return; // own echo
         if (state.data.race !== this.raceId) return; // other race
         const userId = state.data.user;
+        this.notePresence(userId);
         let remote = this.remotes.get(userId);
         if (!remote) {
           remote = createRemoteTruck();
@@ -507,11 +735,11 @@ export class RaceScene extends Phaser.Scene {
         // snapshot and two players see different podiums).
         if (this.finished && state.data.finished && !this.finalRanked.has(userId)) {
           this.finalRanked.add(userId);
-          const rank = this.buildRank(this.time.now);
-          useRaceStore.getState().setRanking(rank.views);
+          this.applyFinalRanking();
         }
       });
       this.unsubStates = un;
+      await this.syncStatesFromServer();
     } catch {
       // Offline or no permission: race continues solo.
     }
@@ -531,10 +759,13 @@ export class RaceScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     if (!this.truck) return;
     if (this.finished) return;
+    // Waiting for the shared start instant (load handshake): keep the logo
+    // cover on screen until the host announces startAt.
+    if (this.raceStartAt === 0) return;
 
     // Pre-race countdown: 3, 2, 1, GO. Nobody moves, the clock stays at 0,
     // but the HUD keeps updating so the overlay can render the countdown.
-    const countdownLeft = this.raceStart - time;
+    const countdownLeft = this.raceStartAt - serverNow();
     if (countdownLeft > 0) {
       this.hudAccum += delta;
       if (this.hudAccum >= 100) {
@@ -577,10 +808,11 @@ export class RaceScene extends Phaser.Scene {
     }
 
     // Trucks must not pass through each other: push apart from bots and
-    // remote players (remotes act as moving solids; they are interpolated).
+    // remote players. Bots act as immovable solids (their simulation must
+    // stay identical on every client); remotes are interpolated views.
     for (const bot of this.bots) {
       if (!bot || bot.finished) continue;
-      resolveTruckPair(next, bot.state);
+      resolveTruckWithFixed(next, bot.state);
     }
     for (const [id, remote] of this.remotes) {
       const view = remote.sample(Date.now());
@@ -630,8 +862,9 @@ export class RaceScene extends Phaser.Scene {
     );
     cam.lookAt(next.x - sin * 5, 1 + this.truck.container.y * 0.5, next.z - cos * 5);
 
-    // Bots step deterministically (always, both offline and online).
-    this.stepBots(time, seconds);
+    // Bots step deterministically on the shared clock (always, offline and online).
+    this.stepBotsDeterministic();
+    this.syncBotMeshes(seconds);
 
     // Remote humans interpolation.
     this.stepRemotes();
@@ -640,9 +873,9 @@ export class RaceScene extends Phaser.Scene {
     const point: Vec2 = { x: next.x, z: next.z };
     const res = progressLap(this.lapTracker, prev, point, this.track);
     if (res.lapCompleted) {
-      const lapMs = time - this.lapStart;
+      const lapMs = serverNow() - this.lapStartAt;
       if (this.bestLapMs === null || lapMs < this.bestLapMs) this.bestLapMs = lapMs;
-      this.lapStart = time;
+      this.lapStartAt = serverNow();
     }
     this.lapTracker = res.tracker;
 
@@ -653,13 +886,15 @@ export class RaceScene extends Phaser.Scene {
       this.truck.container.x = next.x;
       this.truck.container.z = next.z;
       this.truck.container.y = 0;
-      const finalRank = this.buildRank(time);
-      this.finishRace(time, finalRank);
+      this.myFinishTimeMs = this.raceElapsedMs();
+      this.stepBotsDeterministic();
+      const finalRank = this.buildRank();
+      this.finishRace(finalRank);
       return;
     }
 
     // Live ranking over humans + bots for publishing and the HUD.
-    const rank = this.buildRank(time);
+    const rank = this.buildRank();
 
     // Publish my state at ~12 Hz (online mode, before finishing).
     if (this.online && !iFinished) {
@@ -682,7 +917,7 @@ export class RaceScene extends Phaser.Scene {
       useRaceStore.getState().setHud({
         lap: this.lapTracker.lap,
         checkpointIndex: this.lapTracker.checkpointIndex,
-        timeMs: Math.max(0, time - this.raceStart),
+        timeMs: this.raceElapsedMs(),
         position: myEntry ? (rank.positions.get(this.myUserId ?? "") ?? 1) : 1,
         truckX: next.x,
         truckZ: next.z,
@@ -702,67 +937,64 @@ export class RaceScene extends Phaser.Scene {
     useGameStore.getState().setSpeed(Math.round(Math.abs(next.speed) * 10));
   }
 
-  /** Steps bots deterministically (skips bots stunned by a malta hit), then
-   * resolves truck-vs-truck collisions so bots never pass through each other
-   * or through the local truck, and syncs meshes. */
-  private stepBots(time: number, seconds: number): void {
-    const elapsedMs = time - this.raceStart;
-    // Phase 1: step the driving logic for every non-stunned bot.
-    for (let i = 0; i < this.bots.length; i++) {
-      const bot = this.bots[i];
-      if (!bot) continue;
-      const stunnedUntil = this.botStuns[i] ?? 0;
-      if (stunnedUntil > elapsedMs) continue;
-      const jt = this.botJumps[i] ?? createJumpTrack();
-      const res = stepBot(bot, this.track, seconds, elapsedMs, jt.air !== null);
-      this.bots[i] = res.driver;
-    }
-
-    // Phase 2: resolve overlaps (bot vs bot, bot vs local truck).
-    for (let i = 0; i < this.bots.length; i++) {
-      const a = this.bots[i];
-      if (!a || a.finished) continue;
-      for (let j = i + 1; j < this.bots.length; j++) {
-        const b = this.bots[j];
-        if (!b || b.finished) continue;
-        resolveTruckPair(a.state, b.state);
-      }
-      if (this.state && !this.finished) resolveTruckPair(a.state, this.state);
-    }
-
-    // Phase 3: sync meshes (position, heading, jump height, wheels).
-    for (let i = 0; i < this.bots.length; i++) {
-      const bot = this.bots[i];
-      if (!bot) continue;
-      const mesh = this.botMeshes[i];
-      const stunnedUntil = this.botStuns[i] ?? 0;
-      if (stunnedUntil > elapsedMs) {
-        if (mesh) {
-          tintTruck(mesh, 0xc78318);
-          mesh.container.rotationY += seconds * 8;
-        }
-        continue;
-      }
-      const jt = this.botJumps[i] ?? createJumpTrack();
-      if (mesh) {
-        tintTruck(mesh, null);
-        mesh.container.x = bot.state.x;
-        mesh.container.z = bot.state.z;
-        mesh.container.rotationY = bot.state.heading;
+  /**
+   * Steps bots on a fixed timestep anchored to the shared race clock.
+   *
+   * Every client runs the exact same sequence of steps (same dt, same
+   * elapsed timestamps, same bot-vs-bot collisions) and bots are never
+   * altered by local inputs, so bots produce the same lap/finish order and
+   * times on every client.
+   */
+  private stepBotsDeterministic(): void {
+    const elapsedMs = this.raceElapsedMs();
+    let steps = 0;
+    while (this.botSimMs + BOT_STEP_MS <= elapsedMs && steps < MAX_BOT_STEPS_PER_FRAME) {
+      this.botSimMs += BOT_STEP_MS;
+      const stepElapsed = this.botSimMs;
+      steps++;
+      for (let i = 0; i < this.bots.length; i++) {
+        const bot = this.bots[i];
+        if (!bot) continue;
+        const jt = this.botJumps[i] ?? createJumpTrack();
+        const res = stepBot(bot, this.track, BOT_STEP_MS / 1000, stepElapsed, jt.air !== null);
+        this.bots[i] = res.driver;
         const jr = stepJumpTrack(
           jt,
           this.track.ramps,
-          bot.state.x,
-          bot.state.z,
-          bot.state.speed,
-          elapsedMs,
+          res.driver.state.x,
+          res.driver.state.z,
+          res.driver.state.speed,
+          stepElapsed,
         );
         this.botJumps[i] = jr.track;
-        mesh.container.y = jr.y;
-        const roll = (bot.state.speed * seconds) / 0.35;
-        for (const wheel of mesh.wheels) {
-          wheel.rotationX -= roll;
+        this.botJumpY[i] = jr.y;
+      }
+      // Bot-vs-bot overlaps only: bots stay independent from the local player.
+      for (let i = 0; i < this.bots.length; i++) {
+        const a = this.bots[i];
+        if (!a || a.finished) continue;
+        for (let j = i + 1; j < this.bots.length; j++) {
+          const b = this.bots[j];
+          if (!b || b.finished) continue;
+          resolveTruckPair(a.state, b.state);
         }
+      }
+    }
+  }
+
+  /** Syncs bot meshes (position, heading, jump height, wheels). */
+  private syncBotMeshes(seconds: number): void {
+    for (let i = 0; i < this.bots.length; i++) {
+      const bot = this.bots[i];
+      const mesh = this.botMeshes[i];
+      if (!bot || !mesh) continue;
+      mesh.container.x = bot.state.x;
+      mesh.container.z = bot.state.z;
+      mesh.container.rotationY = bot.state.heading;
+      mesh.container.y = this.botJumpY[i] ?? 0;
+      const roll = (bot.state.speed * seconds) / 0.35;
+      for (const wheel of mesh.wheels) {
+        wheel.rotationX -= roll;
       }
     }
   }
@@ -794,12 +1026,15 @@ export class RaceScene extends Phaser.Scene {
     void view.finished;
   }
 
-  /** Builds the live ranking over the local player, remote humans and bots. */
-  private buildRank(time: number): {
+  /** Builds the live ranking over the local player, remote humans and bots.
+   * Finished racers are compared on the shared race clock (their recorded
+   * finishTimeMs), never on the local client's elapsed time. */
+  private buildRank(): {
     entries: RankEntry[];
     positions: Map<string, number>;
     views: RaceRankView[];
   } {
+    const elapsedMs = this.raceElapsedMs();
     const entries: RankEntry[] = [];
     const gate = finishGate(this.track);
     const gatePoint: Vec2 = { x: gate.x, z: this.track.spawn.z };
@@ -815,7 +1050,8 @@ export class RaceScene extends Phaser.Scene {
       checkpointIndex: this.lapTracker.checkpointIndex,
       point: { x: this.state.x, z: this.state.z },
       nextCheckpoint: nextCp(this.lapTracker.checkpointIndex),
-      totalTimeMs: time - this.raceStart,
+      totalTimeMs:
+        this.lapTracker.finished && this.myFinishTimeMs !== null ? this.myFinishTimeMs : elapsedMs,
       bestLapMs: this.bestLapMs,
     });
 
@@ -830,7 +1066,7 @@ export class RaceScene extends Phaser.Scene {
         checkpointIndex: view.checkpointIndex,
         point: { x: view.x, z: view.z },
         nextCheckpoint: view.finished ? null : nextCp(view.checkpointIndex),
-        totalTimeMs: time - this.raceStart,
+        totalTimeMs: view.finished && view.finishTimeMs !== null ? view.finishTimeMs : elapsedMs,
         bestLapMs: null,
       });
     }
@@ -846,7 +1082,7 @@ export class RaceScene extends Phaser.Scene {
         checkpointIndex: bot.checkpointIndex,
         point: { x: bot.state.x, z: bot.state.z },
         nextCheckpoint: bot.finished ? null : nextCp(bot.checkpointIndex),
-        totalTimeMs: bot.finished ? bot.totalTimeMs : time - this.raceStart,
+        totalTimeMs: bot.finished ? bot.totalTimeMs : elapsedMs,
         bestLapMs: bot.bestLapMs,
       });
     }
@@ -1176,17 +1412,14 @@ export class RaceScene extends Phaser.Scene {
   }
 
   /** Finalizes the race: writes results, updates stats, shows the podium. */
-  private finishRace(
-    time: number,
-    rank: {
-      entries: RankEntry[];
-      positions: Map<string, number>;
-      views: RaceRankView[];
-    },
-  ): void {
+  private finishRace(rank: {
+    entries: RankEntry[];
+    positions: Map<string, number>;
+    views: RaceRankView[];
+  }): void {
     if (this.finished) return;
     this.finished = true;
-    const myTime = time - this.raceStart;
+    const myTime = this.myFinishTimeMs ?? this.raceElapsedMs();
     const result: RaceResult = {
       timeMs: myTime,
       bestLapMs: this.bestLapMs,
@@ -1200,29 +1433,20 @@ export class RaceScene extends Phaser.Scene {
 
     const myUserId = this.myUserId;
     const myPosition = rank.positions.get(myUserId ?? "") ?? rank.views.length;
-    void this.writeMyResults(myUserId, myPosition, myTime, this.bestLapMs);
-    void this.writeBotResults(rank.entries);
-    void this.updatePlayerStats(myPosition, myTime, this.bestLapMs);
+    this.persistedPosition = myPosition;
+    void this.persistMyResult(myUserId, myTime, this.bestLapMs);
   }
 
-  /** Writes the local human's race_result and marks their race_state finished. */
-  private async writeMyResults(
+  /** Marks my race_state finished (the PB hook seals finishTimeMs on the
+   * server clock), writes race_results with the stamped time, updates stats,
+   * then refreshes standings from PB. */
+  private async persistMyResult(
     userId: string | null,
-    position: number,
     timeMs: number,
     bestLapMs: number | null,
   ): Promise<void> {
     if (!this.raceId || !userId) return;
-    try {
-      await pb.collection("race_results").create({
-        race: this.raceId,
-        user: userId,
-        position,
-        timeMs: Math.round(timeMs),
-      });
-    } catch {
-      // unique (race,user) may already exist from a previous finish; fine.
-    }
+    let finalTimeMs = timeMs;
     try {
       let id = this.stateId;
       if (!id) {
@@ -1232,41 +1456,145 @@ export class RaceScene extends Phaser.Scene {
         id = row.id;
         this.stateId = id;
       }
-      await pb.collection("race_states").update(id, {
+      const updated = await pb.collection("race_states").update(id, {
         finished: true,
-        position,
+        position: this.persistedPosition ?? 1,
+        finishTimeMs: Math.round(timeMs),
         lap: LAPS_TO_FINISH,
+      });
+      const stamped = Number((updated as { finishTimeMs?: unknown }).finishTimeMs);
+      if (Number.isFinite(stamped) && stamped > 0) {
+        finalTimeMs = stamped;
+        this.myFinishTimeMs = stamped;
+        const result = useRaceStore.getState().result;
+        if (result && result.timeMs !== stamped) {
+          useRaceStore.getState().setResult({ ...result, timeMs: stamped });
+        }
+      }
+    } catch {
+      // best effort; race_results still carries the local time
+    }
+    const position = this.persistedPosition ?? 1;
+    try {
+      const created = await pb.collection("race_results").create({
+        race: this.raceId,
+        user: userId,
+        position,
+        timeMs: Math.round(finalTimeMs),
+      });
+      this.resultRecordId = String(created.id);
+    } catch {
+      // unique (race,user) may already exist from a previous finish; adopt it.
+      try {
+        const existing = await pb
+          .collection("race_results")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${userId}'`);
+        this.resultRecordId = String(existing.id);
+        const current = this.persistedPosition ?? position;
+        if (Number(existing.position ?? 0) !== current) {
+          await pb.collection("race_results").update(this.resultRecordId, { position: current });
+        }
+      } catch {
+        // best effort
+      }
+    }
+    await this.updatePlayerStats(this.persistedPosition ?? position, finalTimeMs, bestLapMs);
+    void this.refreshFinalStandings();
+  }
+
+  /**
+   * Re-ranks the final podium from shared state (after my finish) and keeps
+   * my persisted result/stats aligned if my position changes.
+   */
+  private applyFinalRanking(): void {
+    this.stepBotsDeterministic();
+    const rank = this.buildRank();
+    useRaceStore.getState().setRanking(rank.views);
+    const myUserId = this.myUserId;
+    if (!myUserId) return;
+    const next = rank.positions.get(myUserId);
+    if (next === undefined) return;
+    const prev = this.persistedPosition;
+    if (prev === null || prev === next) return;
+    this.persistedPosition = next;
+    this.positionChain = this.positionChain
+      .then(() => this.reconcilePosition(prev, next))
+      .catch(() => {});
+  }
+
+  /** Applies a final-position correction to race_results and player_stats. */
+  private async reconcilePosition(prev: number, next: number): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    try {
+      let id = this.resultRecordId;
+      if (!id) {
+        const existing = await pb
+          .collection("race_results")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${this.myUserId}'`);
+        id = String(existing.id);
+        this.resultRecordId = id;
+      }
+      await pb.collection("race_results").update(id, { position: next });
+    } catch {
+      // best effort
+    }
+    const winsDelta = (next === 1 ? 1 : 0) - (prev === 1 ? 1 : 0);
+    const podiumsDelta = (next <= 3 ? 1 : 0) - (prev <= 3 ? 1 : 0);
+    if (winsDelta === 0 && podiumsDelta === 0) return;
+    try {
+      const stats = await pb
+        .collection("player_stats")
+        .getFirstListItem(`user = '${this.myUserId}'`);
+      await pb.collection("player_stats").update(String(stats.id), {
+        wins: Math.max(0, Number(stats.wins ?? 0) + winsDelta),
+        podiums: Math.max(0, Number(stats.podiums ?? 0) + podiumsDelta),
       });
     } catch {
       // best effort
     }
-    void bestLapMs;
   }
 
-  /** Host-side: persists bot results (idempotent per race+user). */
-  private async writeBotResults(entries: RankEntry[]): Promise<void> {
-    if (!this.raceId) return;
-    // Only the first human by rank persists bots to avoid duplicates.
-    const humans = entries.filter((e) => !e.id.startsWith("bot_"));
-    const host = rankedFirst(humans, this.myUserId);
-    if (host !== (this.myUserId ?? "me")) return;
-    for (const e of entries) {
-      if (!e.id.startsWith("bot_")) continue;
-      const botIdx = Number(e.id.slice(4)) || 0;
-      const bot = this.bots[botIdx];
-      if (!bot || !bot.finished) continue;
-      const position = rankRacers(entries).findIndex((x) => x.id === e.id) + 1;
-      const timeMs = Math.round(e.totalTimeMs);
-      try {
-        await pb.collection("race_results").create({
-          race: this.raceId,
-          user: e.id,
-          position,
-          timeMs,
-        });
-      } catch {
-        // already persisted (unique race+user); fine
+  /** Pulls this race's race_states from PB into the remote views. */
+  private async syncStatesFromServer(): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    const list = await pb.collection("race_states").getList(1, 50, {
+      filter: `race = '${this.raceId}'`,
+    });
+    for (const raw of list.items) {
+      const parsed = raceStateSchema.safeParse(raw);
+      if (!parsed.success) continue;
+      const state = parsed.data;
+      if (state.user === this.myUserId) continue;
+      let remote = this.remotes.get(state.user);
+      if (!remote) {
+        remote = createRemoteTruck();
+        this.remotes.set(state.user, remote);
+        const mesh = buildVehicle(
+          this.world,
+          state.x,
+          state.z,
+          state.heading,
+          state.vehicleId,
+          0x3a6ea5,
+        );
+        this.remoteMeshes.set(state.user, mesh);
+        void this.fetchName(state.user);
       }
+      remote.push(sampleFromState(state));
+    }
+  }
+
+  /**
+   * Pulls every race_state of this race from PB and re-ranks the final
+   * podium from that authoritative snapshot (closes subscription races).
+   */
+  private async refreshFinalStandings(): Promise<void> {
+    if (!this.raceId || !this.myUserId) return;
+    try {
+      await this.syncStatesFromServer();
+      this.applyFinalRanking();
+    } catch {
+      // best effort: subscription events still keep the podium updated
     }
   }
 
@@ -1465,11 +1793,11 @@ export class RaceScene extends Phaser.Scene {
       bomb.mesh.z = bomb.z;
 
       let hit = false;
-      for (let bi = 0; bi < this.bots.length; bi++) {
-        const bot = this.bots[bi];
+      // Bots absorb the bomb but are never stunned: their simulation must
+      // stay identical on every client (no local-only inputs).
+      for (const bot of this.bots) {
         if (!bot || bot.finished) continue;
         if (maltaHits(bomb, { x: bot.state.x, z: bot.state.z })) {
-          this.botStuns[bi] = now + MALTA_STUN_MS;
           hit = true;
           break;
         }
@@ -1586,12 +1914,6 @@ function makePowerUpBadgeTexture(scene: Phaser.Scene, id: PowerUpId, accent: num
 
   canvas.refresh();
   return key;
-}
-
-/** First human by rank: the one who persists bot results. */
-function rankedFirst(humans: RankEntry[], myUserId: string | null): string {
-  if (humans.length === 0) return myUserId ?? "me";
-  return humans[0]?.id ?? myUserId ?? "me";
 }
 
 /**

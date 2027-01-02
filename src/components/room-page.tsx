@@ -80,6 +80,9 @@ export default function RoomPage({ roomId }: { roomId: string }) {
   useEffect(() => {
     let cancelled = false;
     const unsubs: Array<() => void> = [];
+    // Prefetch the 3D race scene while everyone waits in the room: the
+    // race-page navigation then has the scene chunk already cached.
+    void import("../game/race-scene");
 
     /** userId -> display name cache, shared by list and realtime paths. */
     const names = new Map<string, string>();

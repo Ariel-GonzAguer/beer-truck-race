@@ -60,6 +60,23 @@ describe("rankRacers", () => {
     expect(ranked.map((r) => r.id)).toEqual(["ahead", "closest", "mid", "behind"]);
   });
 
+  it("breaks exact ties by id so every client orders them the same", () => {
+    const finishedTie = [
+      entry({ id: "u2", finished: true, totalTimeMs: 120000 }),
+      entry({ id: "u1", finished: true, totalTimeMs: 120000 }),
+    ];
+    expect(rankRacers(finishedTie).map((r) => r.id)).toEqual(["u1", "u2"]);
+    // Reversed input order must produce the same ranking.
+    expect(rankRacers([...finishedTie].reverse()).map((r) => r.id)).toEqual(["u1", "u2"]);
+
+    const progressTie = [
+      entry({ id: "bot_1", lap: 2, checkpointIndex: 1 }),
+      entry({ id: "bot_0", lap: 2, checkpointIndex: 1 }),
+    ];
+    expect(rankRacers(progressTie).map((r) => r.id)).toEqual(["bot_0", "bot_1"]);
+    expect(rankRacers([...progressTie].reverse()).map((r) => r.id)).toEqual(["bot_0", "bot_1"]);
+  });
+
   it("positionOf returns 1-based ranking", () => {
     const entries = [
       entry({ id: "first", lap: 3, checkpointIndex: 2 }),
