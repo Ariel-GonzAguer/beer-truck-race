@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2027-01-01T18:20:00Z
+- Updated (UTC): 2027-01-01T19:10:00Z
 - Author: sdd-dl orchestrator agent (OpenCode, GLM) para Ariel
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\beer-truck-race
-- Git branch / HEAD: main @ 23f82d5 (pusheado); working tree limpio
-- Status: WAITING_APPROVAL — TODO LISTO PARA PROD: Phase 10 `merged`, Phase 13 `validated`, Phase 11 `validating` [Ariel confirma efectos transient], Phase 12 `validated` [remoto post-deploy]. Siguiente paso de Ariel: `pnpm version:patch` + `pnpm deploy:full` + probar en prod.
+- Git branch / HEAD: main @ e863b29 (pusheado); working tree limpio
+- Status: WAITING_APPROVAL — Sesión cerrada por hoy. Phase 10 `merged`; Phase 13 `validated`; Phase 11 `validating` [Ariel confirma efectos transient]; Phase 12 `validated` [remoto post-deploy]. Pendiente: bump + deploy + pruebas en prod (Ariel).
 
 ## Original objective
 
@@ -75,10 +75,9 @@ Cerrar Phase 10 del roadmap SDD: dos pistas nuevas (`neon-docks` cyberpunk + `ho
 ## Next steps
 
 1. **Ariel: `pnpm version:patch` + `pnpm deploy:full` y probar en prod** (lleva Phases 10, 11, 12 y 13). En prod verificar: selector de pista + vehicles en grilla, remoto con vehicleId distinto, SW registrado + offline + banner tras un segundo deploy con bump, y confirmar los efectos transient de Phase 11 (lap-flash, pop de posición, GO, podio) → cerrar VALs pendientes y pasar Phases 11/12/13 a `merged`.
-2. Push de origin ya al día; el próximo push (post-bump/deploy) con permiso.
+2. Sesión del 2027-01-01 cerrada: dev server detenido, Chrome QA (puerto 9222) puede quedar corriendo. SSH a la VPS funciona vía ssh-agent + binario System32 (el ssh de Git del PATH no sirve para automatización).
 3. Quitar `http://localhost:3000` del CORS de PB (override.conf `--origins` + `PB_ORIGINS` en env; restart del servicio) — Ariel pidió dejarlo hasta terminar el testing en prod.
-4. Phase 12 restante: QA online del remoto con vehicleId (VAL-003b).
-5. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página, iconos PNG del manifiesto para iOS.
+4. Deuda conocida: chunk race-scene ~7.9MB (gzip 1.42MB), sprites .jpg sin comprimir, CI, ranking server-side (pendiente del hardening), reset de password sin página, iconos PNG del manifiesto para iOS.
 
 ## Risks and blockers
 
