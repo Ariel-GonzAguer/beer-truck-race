@@ -17,6 +17,8 @@ export interface RemoteSample {
   checkpointIndex: number;
   position: number;
   finished: boolean;
+  /** Shared race clock at finish (ms); null while racing or when missing. */
+  finishTimeMs: number | null;
   /** Vehicle id of the remote rider (Phase 12); defaults to the base truck. */
   vehicleId: VehicleId;
   /** Local receive time (performance.now-style ms). */
@@ -32,6 +34,8 @@ export interface RemoteView {
   checkpointIndex: number;
   position: number;
   finished: boolean;
+  /** Shared race clock at finish (ms); null while racing or when missing. */
+  finishTimeMs: number | null;
   vehicleId: VehicleId;
   disconnected: boolean;
 }
@@ -90,6 +94,7 @@ export function createRemoteTruck() {
           checkpointIndex: b.checkpointIndex,
           position: b.position,
           finished: b.finished,
+          finishTimeMs: b.finishTimeMs,
           vehicleId: b.vehicleId,
           disconnected: now - lastSeen > DISCONNECT_MS,
         };
@@ -113,6 +118,10 @@ export function sampleFromState(state: RaceState): Omit<RemoteSample, "t"> {
     checkpointIndex: state.checkpointIndex,
     position: state.position,
     finished: state.finished,
+    finishTimeMs:
+      state.finished && typeof state.finishTimeMs === "number" && state.finishTimeMs > 0
+        ? state.finishTimeMs
+        : null,
     vehicleId: state.vehicleId ?? DEFAULT_VEHICLE,
   };
 }

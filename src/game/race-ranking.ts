@@ -27,13 +27,24 @@ export interface RankEntry {
 export function rankRacers(entries: RankEntry[]): RankEntry[] {
   return [...entries].sort((a, b) => {
     if (a.finished !== b.finished) return a.finished ? -1 : 1;
-    if (a.finished && b.finished) return a.totalTimeMs - b.totalTimeMs;
+    if (a.finished && b.finished) {
+      return a.totalTimeMs - b.totalTimeMs || compareIds(a.id, b.id);
+    }
     if (a.lap !== b.lap) return b.lap - a.lap;
     if (a.checkpointIndex !== b.checkpointIndex) return b.checkpointIndex - a.checkpointIndex;
     const da = a.nextCheckpoint ? distTo(a.point, a.nextCheckpoint) : 0;
     const db = b.nextCheckpoint ? distTo(b.point, b.nextCheckpoint) : 0;
-    return da - db;
+    return da - db || compareIds(a.id, b.id);
   });
+}
+
+/**
+ * Locale-independent id tie-breaker: every client must order exact ties the
+ * same way (Array.prototype.sort is stable, but the input order differs per
+ * client because each client inserts itself first).
+ */
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** 1-based position of a racer id within the ranked list. */

@@ -203,5 +203,34 @@ export function resolveTruckPair(a: TruckState, b: TruckState): boolean {
   return true;
 }
 
+/**
+ * Separates `mover` from an immovable `fixed` truck: only `mover` is pushed
+ * and damped. Bots use this path so a local human can never alter the
+ * deterministic bot simulation (every client must simulate identical bots).
+ *
+ * @example
+ * resolveTruckWithFixed(localTruck, bot.state);
+ */
+export function resolveTruckWithFixed(mover: TruckState, fixed: TruckState): boolean {
+  const dx = fixed.x - mover.x;
+  const dz = fixed.z - mover.z;
+  const dist = Math.hypot(dx, dz);
+  const minDist = TRUCK_RADIUS * 2;
+  if (dist >= minDist) return false;
+  const nx = dist > 0 ? dx / dist : 1;
+  const nz = dist > 0 ? dz / dist : 0;
+  const push = minDist - dist;
+  mover.x -= nx * push;
+  mover.z -= nz * push;
+  const mvx = -Math.sin(mover.heading) * mover.speed;
+  const mvz = -Math.cos(mover.heading) * mover.speed;
+  const fvx = -Math.sin(fixed.heading) * fixed.speed;
+  const fvz = -Math.cos(fixed.heading) * fixed.speed;
+  if (Math.hypot(mvx - fvx, mvz - fvz) > 2.5) {
+    mover.speed *= TRUCK_PAIR_DAMP;
+  }
+  return true;
+}
+
 /** Default race track accessor re-exported for convenience. */
 export { getTrack };

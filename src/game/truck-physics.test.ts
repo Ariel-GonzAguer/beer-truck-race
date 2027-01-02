@@ -8,6 +8,7 @@ import {
   TRUCK_PAIR_DAMP,
   TRUCK_RADIUS,
   resolveTruckPair,
+  resolveTruckWithFixed,
   stepTruck,
   type TruckState,
 } from "./truck-physics";
@@ -242,5 +243,25 @@ describe("resolveTruckPair", () => {
     expect(resolveTruckPair(a, b)).toBe(true);
     expect(Number.isFinite(a.x)).toBe(true);
     expect(Number.isFinite(b.x)).toBe(true);
+  });
+});
+
+describe("resolveTruckWithFixed", () => {
+  it("moves only the mover and leaves the fixed bot untouched", () => {
+    const mover: TruckState = { x: 0, z: 0, heading: 0, speed: 10 };
+    const fixed: TruckState = { x: 1, z: 0, heading: 0, speed: 0 };
+    const snapshot = { ...fixed };
+    expect(resolveTruckWithFixed(mover, fixed)).toBe(true);
+    // The whole separation goes to the mover.
+    expect(mover.x).toBeCloseTo(-(2 * TRUCK_RADIUS - 1), 5);
+    expect(mover.speed).toBeCloseTo(10 * TRUCK_PAIR_DAMP, 5);
+    expect(fixed).toEqual(snapshot);
+  });
+
+  it("leaves apart trucks alone", () => {
+    const mover: TruckState = { x: 0, z: 0, heading: 0, speed: 5 };
+    const fixed: TruckState = { x: 10, z: 0, heading: 0, speed: 0 };
+    expect(resolveTruckWithFixed(mover, fixed)).toBe(false);
+    expect(mover.x).toBe(0);
   });
 });
