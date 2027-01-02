@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 
 import { pb, recordEventSchema, raceStateSchema } from "../lib/pb";
+import { serverNow } from "../lib/server-clock";
 import { useGameStore } from "../stores/use-game-store";
 import { useRaceStore } from "../stores/use-race-store";
 import { createBot, stepBot, type BotDriver } from "./bot-driver";
@@ -466,7 +467,7 @@ export class RaceScene extends Phaser.Scene {
     if (this.sharedStartAt !== null) {
       this.applySharedStart(this.sharedStartAt);
     } else if (!this.online) {
-      this.applySharedStart(Date.now() + COUNTDOWN_MS);
+      this.applySharedStart(serverNow() + COUNTDOWN_MS);
     }
 
     if (import.meta.env.DEV) {
@@ -504,13 +505,13 @@ export class RaceScene extends Phaser.Scene {
 
   /** Shared race clock: ms elapsed since the common start instant. */
   private raceElapsedMs(): number {
-    return Math.max(0, Date.now() - this.raceStartAt);
+    return Math.max(0, serverNow() - this.raceStartAt);
   }
 
   /** Locks in the shared race start instant (idempotent). */
   private applySharedStart(startAt: number): void {
     if (this.raceStartAt !== 0 || !Number.isFinite(startAt) || startAt <= 0) return;
-    const nowMs = Date.now();
+    const nowMs = serverNow();
     this.raceStartAt = startAt;
     const countdownLeftMs = Math.max(0, startAt - nowMs);
     // Phaser-time origin for local timers (effects, stuns, puddles).
@@ -564,7 +565,7 @@ export class RaceScene extends Phaser.Scene {
     // Safety net: never stay stuck on the cover if the host cannot announce.
     this.startFallbackTimer = window.setTimeout(() => {
       this.startFallbackTimer = null;
-      if (this.raceStartAt === 0) this.applySharedStart(Date.now() + COUNTDOWN_MS);
+      if (this.raceStartAt === 0) this.applySharedStart(serverNow() + COUNTDOWN_MS);
     }, RACE_READY_TIMEOUT_MS + 5000);
     if (!roomId || !this.myUserId) return;
     try {
@@ -672,7 +673,7 @@ export class RaceScene extends Phaser.Scene {
   private async hostStartRace(): Promise<void> {
     if (!this.raceId || this.hostStarting || this.raceStartAt !== 0) return;
     this.hostStarting = true;
-    const startAt = Date.now() + RACE_START_LEAD_MS;
+    const startAt = serverNow() + RACE_START_LEAD_MS;
     try {
       const updated = await pb.collection("races").update(this.raceId, { startAt });
       const raw = (updated as { startAt?: unknown }).startAt;
@@ -764,7 +765,7 @@ export class RaceScene extends Phaser.Scene {
 
     // Pre-race countdown: 3, 2, 1, GO. Nobody moves, the clock stays at 0,
     // but the HUD keeps updating so the overlay can render the countdown.
-    const countdownLeft = this.raceStartAt - Date.now();
+    const countdownLeft = this.raceStartAt - serverNow();
     if (countdownLeft > 0) {
       this.hudAccum += delta;
       if (this.hudAccum >= 100) {
@@ -872,9 +873,9 @@ export class RaceScene extends Phaser.Scene {
     const point: Vec2 = { x: next.x, z: next.z };
     const res = progressLap(this.lapTracker, prev, point, this.track);
     if (res.lapCompleted) {
-      const lapMs = Date.now() - this.lapStartAt;
+      const lapMs = serverNow() - this.lapStartAt;
       if (this.bestLapMs === null || lapMs < this.bestLapMs) this.bestLapMs = lapMs;
-      this.lapStartAt = Date.now();
+      this.lapStartAt = serverNow();
     }
     this.lapTracker = res.tracker;
 
@@ -1436,21 +1437,50 @@ export class RaceScene extends Phaser.Scene {
     void this.persistMyResult(myUserId, myTime, this.bestLapMs);
   }
 
-  /** Writes my race_result, marks my race_state finished (with the shared
-   * finishTimeMs), updates stats, then refreshes standings from PB. */
+  /** Marks my race_state finished (the PB hook seals finishTimeMs on the
+   * server clock), writes race_results with the stamped time, updates stats,
+   * then refreshes standings from PB. */
   private async persistMyResult(
     userId: string | null,
     timeMs: number,
     bestLapMs: number | null,
   ): Promise<void> {
     if (!this.raceId || !userId) return;
+    let finalTimeMs = timeMs;
+    try {
+      let id = this.stateId;
+      if (!id) {
+        const row = await pb
+          .collection("race_states")
+          .getFirstListItem(`race = '${this.raceId}' && user = '${userId}'`);
+        id = row.id;
+        this.stateId = id;
+      }
+      const updated = await pb.collection("race_states").update(id, {
+        finished: true,
+        position: this.persistedPosition ?? 1,
+        finishTimeMs: Math.round(timeMs),
+        lap: LAPS_TO_FINISH,
+      });
+      const stamped = Number((updated as { finishTimeMs?: unknown }).finishTimeMs);
+      if (Number.isFinite(stamped) && stamped > 0) {
+        finalTimeMs = stamped;
+        this.myFinishTimeMs = stamped;
+        const result = useRaceStore.getState().result;
+        if (result && result.timeMs !== stamped) {
+          useRaceStore.getState().setResult({ ...result, timeMs: stamped });
+        }
+      }
+    } catch {
+      // best effort; race_results still carries the local time
+    }
     const position = this.persistedPosition ?? 1;
     try {
       const created = await pb.collection("race_results").create({
         race: this.raceId,
         user: userId,
         position,
-        timeMs: Math.round(timeMs),
+        timeMs: Math.round(finalTimeMs),
       });
       this.resultRecordId = String(created.id);
     } catch {
@@ -1468,25 +1498,7 @@ export class RaceScene extends Phaser.Scene {
         // best effort
       }
     }
-    try {
-      let id = this.stateId;
-      if (!id) {
-        const row = await pb
-          .collection("race_states")
-          .getFirstListItem(`race = '${this.raceId}' && user = '${userId}'`);
-        id = row.id;
-        this.stateId = id;
-      }
-      await pb.collection("race_states").update(id, {
-        finished: true,
-        position: this.persistedPosition ?? position,
-        finishTimeMs: Math.round(timeMs),
-        lap: LAPS_TO_FINISH,
-      });
-    } catch {
-      // best effort
-    }
-    await this.updatePlayerStats(this.persistedPosition ?? position, timeMs, bestLapMs);
+    await this.updatePlayerStats(this.persistedPosition ?? position, finalTimeMs, bestLapMs);
     void this.refreshFinalStandings();
   }
 
